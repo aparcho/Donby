@@ -38,7 +38,11 @@ fi
 BUILD_CONFIG="${DONBY_BUILD_CONFIG:-release}"
 BUILD_SYS_ARGS=()
 if swift build --help 2>/dev/null | grep -q -- '--build-system'; then
-    BUILD_SYS_ARGS=(--build-system "${DONBY_BUILD_SYSTEM:-native}")
+    DEFAULT_BUILD_SYSTEM="native"
+    if grep -q "SwiftUIMacros" "${SDK_PATH}/System/Library/Frameworks/SwiftUICore.framework/Versions/A/Modules/SwiftUICore.swiftmodule/"*.swiftinterface 2>/dev/null; then
+        DEFAULT_BUILD_SYSTEM="swiftbuild"
+    fi
+    BUILD_SYS_ARGS=(--build-system "${DONBY_BUILD_SYSTEM:-$DEFAULT_BUILD_SYSTEM}")
 fi
 
 SWIFT_OPT_ARGS=()
@@ -151,6 +155,7 @@ if [ "${BUNDLE_DYLIBS:-1}" = "1" ]; then
     python3 scripts/bundle_dylibs.py "$APP_DIR"
 fi
 
+xattr -rd com.apple.quarantine "$APP_DIR" 2>/dev/null || true
 codesign --force --sign - "$APP_DIR"
 codesign --verify --deep --strict "$APP_DIR"
 ABS_APP_DIR="$(cd "$(dirname "$APP_DIR")" && pwd)/$(basename "$APP_DIR")"

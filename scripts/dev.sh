@@ -30,7 +30,11 @@ resolve_sdk() {
 SDK_PATH="$(resolve_sdk)"
 BUILD_SYS_ARGS=()
 if swift build --help 2>/dev/null | grep -q -- '--build-system'; then
-    BUILD_SYS_ARGS=(--build-system "${DONBY_BUILD_SYSTEM:-native}")
+    DEFAULT_BUILD_SYSTEM="native"
+    if grep -q "SwiftUIMacros" "${SDK_PATH}/System/Library/Frameworks/SwiftUICore.framework/Versions/A/Modules/SwiftUICore.swiftmodule/"*.swiftinterface 2>/dev/null; then
+        DEFAULT_BUILD_SYSTEM="swiftbuild"
+    fi
+    BUILD_SYS_ARGS=(--build-system "${DONBY_BUILD_SYSTEM:-$DEFAULT_BUILD_SYSTEM}")
 fi
 
 CLT_FW="/Library/Developer/CommandLineTools/Library/Developer/Frameworks"
