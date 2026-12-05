@@ -259,26 +259,19 @@ public struct IPTVModuleView: View {
                     .padding(8)
                 }
 
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack {
-                        Text(channel.name)
-                            .font(.system(size: 13.5, weight: .bold))
-                            .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                            .lineLimit(1)
-                        Spacer()
-                        Text(channel.group)
-                            .font(.system(size: 10.5, weight: .medium))
-                            .foregroundStyle(appState.accentColor)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(appState.accentColor.opacity(0.12))
-                            .clipShape(RoundedRectangle(cornerRadius: 4))
-                    }
-
-                    Text(channel.urlString)
-                        .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
+                HStack {
+                    Text(channel.name)
+                        .font(.system(size: 13.5, weight: .bold))
+                        .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                         .lineLimit(1)
+                    Spacer()
+                    Text(channel.group)
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(appState.accentColor)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(appState.accentColor.opacity(0.12))
+                        .clipShape(RoundedRectangle(cornerRadius: 4))
                 }
             }
             .padding(12)
@@ -290,6 +283,7 @@ public struct IPTVModuleView: View {
             )
         }
         .buttonStyle(.plain)
+        .help(channel.urlString)
         .contextMenu {
             Button {
                 if let url = URL(string: channel.urlString) {
