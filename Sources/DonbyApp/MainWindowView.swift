@@ -643,7 +643,13 @@ private struct SidebarServerItemButton: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
-        .help(server.cardDisplayTitle == server.sidebarDisplayTitle ? server.cardDisplayTitle : "\(server.cardDisplayTitle) · \(server.sidebarDisplayTitle)")
+        .help({
+            let trimmedUser = server.username.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmedUser.isEmpty || trimmedUser == server.cardDisplayTitle {
+                return server.cardDisplayTitle
+            }
+            return "\(server.cardDisplayTitle) · \(trimmedUser)"
+        }())
         .contextMenu {
             ServerContextMenuItems(server: server)
         }

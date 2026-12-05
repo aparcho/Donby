@@ -536,10 +536,10 @@ struct NetworkPlaybackAndDownloadTests {
         #expect(!EmbyClient.shared.standardUserAgent.contains("UHDNow"))
     }
 
-    @Test func serverDisplayTitlesPreferUsernameInSidebarAndResolveServerNames() {
+    @Test func serverDisplayTitlesPreferServerNameInSidebarAndResolveServerNames() {
         let withUser = EmbyServerConfig(name: "OkEmby", type: .emby, host: "emby.example.com", username: "alice")
         #expect(withUser.cardDisplayTitle == "OkEmby")
-        #expect(withUser.sidebarDisplayTitle == "alice")
+        #expect(withUser.sidebarDisplayTitle == "OkEmby")
 
         let withoutUser = EmbyServerConfig(name: "UHDNow", type: .uhdNative, host: "api.example.test", username: "  ")
         #expect(withoutUser.cardDisplayTitle == "UHDNow")

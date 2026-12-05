@@ -385,8 +385,6 @@ public struct EmbyServerConfig: Codable, Identifiable, Hashable, Sendable {
     }
 
     public var sidebarDisplayTitle: String {
-        let trimmedUsername = username.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmedUsername.isEmpty { return trimmedUsername }
         return cardDisplayTitle
     }
 
