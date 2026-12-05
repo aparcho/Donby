@@ -14,6 +14,9 @@ public struct IPTVModuleView: View {
     @State private var newChannelGroup: String = "4K UHD"
     @State private var newChannelURL: String = ""
     @State private var m3uTextInput: String = ""
+    @State private var replaceExistingOnImport: Bool = true
+    @State private var isRefreshingSubscription: Bool = false
+    @AppStorage("donby.iptv.subscriptionURL") private var savedSubscriptionURL: String = ""
     @State private var groupOptions: [String] = ["全部"]
     @State private var importTask: Task<Void, Never>?
 
@@ -101,8 +104,33 @@ public struct IPTVModuleView: View {
                 }
                 .buttonStyle(.plain)
 
+                if !savedSubscriptionURL.isEmpty {
+                    Button {
+                        importM3UAsync(fromFileURL: nil, rawText: savedSubscriptionURL, replaceExisting: true)
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "arrow.clockwise")
+                                .font(.system(size: 12.5))
+                            Text(isRefreshingSubscription ? "同步中..." : "刷新订阅")
+                                .font(.system(size: 12.5, weight: .medium))
+                        }
+                        .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
+                        .padding(.horizontal, 13)
+                        .padding(.vertical, 7)
+                        .background(DonbyGlassPalette.cardBackground(isLight: appState.isLightMode))
+                        .clipShape(Capsule())
+                        .overlay(
+                            Capsule().strokeBorder(DonbyGlassPalette.separator(isLight: appState.isLightMode), lineWidth: 0.6)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isRefreshingSubscription)
+                    .help("重新拉取并同步 \(savedSubscriptionURL)")
+                }
+
                 Button {
-                    m3uTextInput = ""
+                    m3uTextInput = savedSubscriptionURL
+                    replaceExistingOnImport = true
                     showImportM3USheet = true
                 } label: {
                     HStack(spacing: 5) {
@@ -404,7 +432,7 @@ public struct IPTVModuleView: View {
                 ]
                 panel.allowsMultipleSelection = false
                 if panel.runModal() == .OK, let url = panel.url {
-                    importM3UAsync(fromFileURL: url, rawText: nil)
+                    importM3UAsync(fromFileURL: url, rawText: nil, replaceExisting: replaceExistingOnImport)
                     showImportM3USheet = false
                 }
             } label: {
@@ -437,6 +465,12 @@ public struct IPTVModuleView: View {
                     .font(.system(size: 11.5, design: .monospaced))
                     .frame(height: 140)
                     .clipShape(RoundedRectangle(cornerRadius: 6))
+
+                Toggle("覆盖现有列表（与服务端隐藏/排序保持同步）", isOn: $replaceExistingOnImport)
+                    .toggleStyle(.checkbox)
+                    .font(.system(size: 12))
+                    .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
+                    .padding(.top, 2)
             }
 
             HStack(spacing: 10) {
@@ -461,7 +495,7 @@ public struct IPTVModuleView: View {
                         appState.showToast("请输入 M3U 文本", icon: "exclamationmark.triangle", isError: true)
                         return
                     }
-                    importM3UAsync(fromFileURL: nil, rawText: content)
+                    importM3UAsync(fromFileURL: nil, rawText: content, replaceExisting: replaceExistingOnImport)
                     showImportM3USheet = false
                 } label: {
                     Text("解析并导入")
@@ -488,12 +522,15 @@ public struct IPTVModuleView: View {
         )
     }
 
-    private func importM3UAsync(fromFileURL fileURL: URL?, rawText: String?) {
+    private func importM3UAsync(fromFileURL fileURL: URL?, rawText: String?, replaceExisting: Bool = false) {
         importTask?.cancel()
-        let existingURLs = Set(appState.iptvChannels.map(\.urlString))
+        let existingURLs: Set<String> = replaceExisting ? [] : Set(appState.iptvChannels.map(\.urlString))
+        isRefreshingSubscription = true
         importTask = Task {
+            defer { isRefreshingSubscription = false }
             let trimmedRaw = rawText?.trimmingCharacters(in: .whitespacesAndNewlines)
             var fetchedRemoteText: String? = nil
+            var remoteURLStringToSave: String? = nil
             if fileURL == nil,
                let singleLine = trimmedRaw,
                !singleLine.contains("\n"),
@@ -504,12 +541,14 @@ public struct IPTVModuleView: View {
                 do {
                     var req = URLRequest(url: remoteURL)
                     req.timeoutInterval = 20
+                    req.cachePolicy = .reloadIgnoringLocalCacheData
                     let (data, response) = try await URLSession.shared.data(for: req)
                     if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
                         appState.showToast("订阅链接返回 HTTP \(http.statusCode)", icon: "exclamationmark.triangle", isError: true)
                         return
                     }
                     fetchedRemoteText = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1)
+                    remoteURLStringToSave = singleLine
                 } catch {
                     appState.showToast("拉取在线 M3U 失败：\(error.localizedDescription)", icon: "exclamationmark.triangle", isError: true)
                     return
@@ -536,13 +575,26 @@ public struct IPTVModuleView: View {
                 return
             }
 
-            let currentURLs = Set(appState.iptvChannels.map(\.urlString))
-            let uniqueNewChannels = parsedChannels.filter { !currentURLs.contains($0.urlString) }
-            if !uniqueNewChannels.isEmpty {
-                appState.iptvChannels.append(contentsOf: uniqueNewChannels)
-                appState.showToast("成功导入 \(uniqueNewChannels.count) 个 IPTV 频道", icon: "sparkles.tv")
+            if let urlToSave = remoteURLStringToSave {
+                savedSubscriptionURL = urlToSave
+            }
+
+            if replaceExisting {
+                if !parsedChannels.isEmpty {
+                    appState.iptvChannels = parsedChannels
+                    appState.showToast("已同步 \(parsedChannels.count) 个 IPTV 频道", icon: "sparkles.tv")
+                } else {
+                    appState.showToast("未检测到有效 M3U 频道，未覆盖现有列表", icon: "exclamationmark.triangle", isError: true)
+                }
             } else {
-                appState.showToast("未检测到有效 M3U 频道，请检查文件格式", icon: "exclamationmark.triangle", isError: true)
+                let currentURLs = Set(appState.iptvChannels.map(\.urlString))
+                let uniqueNewChannels = parsedChannels.filter { !currentURLs.contains($0.urlString) }
+                if !uniqueNewChannels.isEmpty {
+                    appState.iptvChannels.append(contentsOf: uniqueNewChannels)
+                    appState.showToast("成功导入 \(uniqueNewChannels.count) 个 IPTV 频道", icon: "sparkles.tv")
+                } else {
+                    appState.showToast("未检测到新增频道", icon: "exclamationmark.triangle", isError: true)
+                }
             }
         }
     }
