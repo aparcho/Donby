@@ -132,9 +132,15 @@ public struct IPTVChannelItem: Codable, Identifiable, Hashable, Sendable {
     public var name: String
     public var group: String
     public var urlString: String
+    public var tvgId: String? = nil
+    public var logoURL: String? = nil
 
-    public init(name: String, group: String, urlString: String) {
-        self.name = name; self.group = group; self.urlString = urlString
+    public init(name: String, group: String, urlString: String, tvgId: String? = nil, logoURL: String? = nil) {
+        self.name = name
+        self.group = group
+        self.urlString = urlString
+        self.tvgId = tvgId
+        self.logoURL = logoURL
     }
 }
 

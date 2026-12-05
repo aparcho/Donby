@@ -4,11 +4,13 @@ import DonbyCore
 
 public struct IPTVModuleView: View {
     @EnvironmentObject private var appState: AppState
+    @ObservedObject private var epgStore = IPTVEPGStore.shared
     @State private var selectedGroup: String = "全部"
     @State private var searchText: String = ""
     @State private var filteredChannels: [IPTVChannelItem] = []
     @State private var showAddChannelSheet: Bool = false
     @State private var showImportM3USheet: Bool = false
+    @State private var epgSheetChannel: IPTVChannelItem? = nil
 
     @State private var newChannelName: String = ""
     @State private var newChannelGroup: String = "4K UHD"
@@ -17,6 +19,7 @@ public struct IPTVModuleView: View {
     @State private var replaceExistingOnImport: Bool = true
     @State private var isRefreshingSubscription: Bool = false
     @AppStorage("donby.iptv.subscriptionURL") private var savedSubscriptionURL: String = ""
+    @AppStorage("donby.iptv.epgURL") private var savedEPGURL: String = ""
     @State private var groupOptions: [String] = ["全部"]
     @State private var importTask: Task<Void, Never>?
 
@@ -75,7 +78,7 @@ public struct IPTVModuleView: View {
                     Text("IPTV 电视直播")
                         .font(.system(size: 19, weight: .bold))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                    Text("HLS 直播源与 M3U 频道管理")
+                    Text(epgStore.isLoading ? "正在同步 EPG 节目单..." : (epgStore.loadedChannelCount > 0 ? "HLS 直播源与 M3U 频道管理 · EPG 已载入 \(epgStore.loadedChannelCount) 频道" : "HLS 直播源与 M3U 频道管理"))
                         .font(.system(size: 11.5))
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                 }
@@ -197,6 +200,9 @@ public struct IPTVModuleView: View {
         .background(DonbyGlassPalette.canvas(isLight: appState.isLightMode))
         .onAppear {
             recomputeFilteredChannels(refreshGroups: true)
+            if !savedEPGURL.isEmpty {
+                epgStore.loadIfNeeded(urlString: savedEPGURL)
+            }
         }
         .onDisappear {
             importTask?.cancel()
@@ -216,10 +222,15 @@ public struct IPTVModuleView: View {
         .sheet(isPresented: $showImportM3USheet) {
             importM3USheetContent
         }
+        .sheet(item: $epgSheetChannel) { channel in
+            epgScheduleSheet(for: channel)
+        }
     }
 
     private func iptvChannelCard(_ channel: IPTVChannelItem) -> some View {
-        Button {
+        let currentProg = epgStore.currentProgram(for: channel)
+        let hasEPG = !epgStore.programs(for: channel).isEmpty
+        return Button {
             if let url = URL(string: channel.urlString) {
                 appState.playDirectURL(url: url, title: channel.name, isLiveStream: true)
             }
@@ -229,22 +240,51 @@ public struct IPTVModuleView: View {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .fill(
                             LinearGradient(
-                                colors: [appState.accentColor.opacity(0.35), Color.purple.opacity(0.20)],
+                                colors: [appState.accentColor.opacity(0.30), Color.purple.opacity(0.16)],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
                             )
                         )
-                        .frame(height: 108)
+                        .frame(height: 104)
 
-                    HStack {
-                        Image(systemName: "tv")
-                            .font(.system(size: 32, weight: .light))
-                            .foregroundStyle(Color.white.opacity(0.35))
-                        Spacer()
+                    Group {
+                        if let logo = channel.logoURL, let logoURL = URL(string: logo) {
+                            AsyncImage(url: logoURL) { phase in
+                                switch phase {
+                                case .success(let image):
+                                    image
+                                        .resizable()
+                                        .scaledToFit()
+                                        .frame(maxWidth: 112, maxHeight: 54)
+                                default:
+                                    Image(systemName: "tv")
+                                        .font(.system(size: 30, weight: .light))
+                                        .foregroundStyle(Color.white.opacity(0.35))
+                                }
+                            }
+                        } else {
+                            Image(systemName: "tv")
+                                .font(.system(size: 30, weight: .light))
+                                .foregroundStyle(Color.white.opacity(0.35))
+                        }
                     }
-                    .padding(14)
+                    .frame(maxWidth: .infinity, maxHeight: 104, alignment: .center)
 
                     HStack(spacing: 6) {
+                        if hasEPG {
+                            Button {
+                                epgSheetChannel = channel
+                            } label: {
+                                Text("节目单")
+                                    .font(.system(size: 9.5, weight: .semibold))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 3)
+                                    .background(Color.black.opacity(0.55))
+                                    .clipShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        }
                         HStack(spacing: 4) {
                             Circle().fill(Color.red).frame(width: 6, height: 6)
                             Text("LIVE")
@@ -259,19 +299,43 @@ public struct IPTVModuleView: View {
                     .padding(8)
                 }
 
-                HStack {
-                    Text(channel.name)
-                        .font(.system(size: 13.5, weight: .bold))
-                        .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                        .lineLimit(1)
-                    Spacer()
-                    Text(channel.group)
-                        .font(.system(size: 10.5, weight: .medium))
-                        .foregroundStyle(appState.accentColor)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(appState.accentColor.opacity(0.12))
-                        .clipShape(RoundedRectangle(cornerRadius: 4))
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack {
+                        Text(channel.name)
+                            .font(.system(size: 13.5, weight: .bold))
+                            .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
+                            .lineLimit(1)
+                        Spacer()
+                        Text(channel.group)
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundStyle(appState.accentColor)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(appState.accentColor.opacity(0.12))
+                            .clipShape(RoundedRectangle(cornerRadius: 4))
+                    }
+
+                    if let prog = currentProg {
+                        HStack(spacing: 6) {
+                            Text(prog.title)
+                                .font(.system(size: 11.5))
+                                .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
+                                .lineLimit(1)
+                            Spacer(minLength: 4)
+                            Text(prog.timeRangeText)
+                                .font(.system(size: 10, design: .monospaced))
+                                .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode).opacity(0.8))
+                                .lineLimit(1)
+                        }
+                        GeometryReader { geo in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(DonbyGlassPalette.separator(isLight: appState.isLightMode).opacity(0.6))
+                                Capsule().fill(appState.accentColor)
+                                    .frame(width: max(4, geo.size.width * prog.progress(at: epgStore.nowTick)))
+                            }
+                        }
+                        .frame(height: 2.5)
+                    }
                 }
             }
             .padding(12)
@@ -283,13 +347,19 @@ public struct IPTVModuleView: View {
             )
         }
         .buttonStyle(.plain)
-        .help(channel.urlString)
+        .help(currentProg.map { "\($0.title) (\($0.timeRangeText))" } ?? channel.urlString)
         .contextMenu {
             Button {
                 if let url = URL(string: channel.urlString) {
                     appState.playDirectURL(url: url, title: channel.name, isLiveStream: true)
                 }
             } label: { Label("立即播放", systemImage: "play.fill") }
+
+            if hasEPG {
+                Button {
+                    epgSheetChannel = channel
+                } label: { Label("查看节目单 (EPG)", systemImage: "list.bullet.rectangle") }
+            }
 
             Button {
                 NSPasteboard.general.clearContents()
@@ -303,6 +373,69 @@ public struct IPTVModuleView: View {
                 appState.deleteIPTVChannel(id: channel.id)
             } label: { Label("删除频道", systemImage: "trash") }
         }
+    }
+
+    private func epgScheduleSheet(for channel: IPTVChannelItem) -> some View {
+        let progs = epgStore.programs(for: channel)
+        let now = epgStore.nowTick
+        let primary = DonbyGlassPalette.primaryText(isLight: appState.isLightMode)
+        let secondary = DonbyGlassPalette.secondaryText(isLight: appState.isLightMode)
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(channel.name).font(.system(size: 16, weight: .bold)).foregroundStyle(primary)
+                    Text("\(channel.group) · 共 \(progs.count) 条近期节目单").font(.system(size: 11.5)).foregroundStyle(secondary)
+                }
+                Spacer()
+                Button {
+                    epgSheetChannel = nil
+                    if let url = URL(string: channel.urlString) {
+                        appState.playDirectURL(url: url, title: channel.name, isLiveStream: true)
+                    }
+                } label: {
+                    Label("立即播放", systemImage: "play.fill")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(appState.accentTextColor)
+                        .padding(.horizontal, 14).padding(.vertical, 6)
+                        .background(appState.accentColor).clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+            Divider()
+            if progs.isEmpty {
+                Text("暂无该频道的 EPG 节目单数据").font(.system(size: 13)).foregroundStyle(secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 5) {
+                        ForEach(progs) { prog in
+                            let live = prog.isLive(at: now)
+                            HStack(spacing: 10) {
+                                Text(prog.timeRangeText)
+                                    .font(.system(size: 11.5, weight: live ? .bold : .regular, design: .monospaced))
+                                    .foregroundStyle(live ? appState.accentColor : secondary)
+                                    .frame(width: 92, alignment: .leading)
+                                Text(prog.title).font(.system(size: 12.5, weight: live ? .semibold : .regular))
+                                    .foregroundStyle(primary).lineLimit(2)
+                                Spacer()
+                                if live {
+                                    Text("播出中").font(.system(size: 10, weight: .bold))
+                                        .foregroundStyle(appState.accentTextColor)
+                                        .padding(.horizontal, 7).padding(.vertical, 2)
+                                        .background(appState.accentColor).clipShape(Capsule())
+                                }
+                            }
+                            .padding(.horizontal, 10).padding(.vertical, 6)
+                            .background(live ? appState.accentColor.opacity(0.10) : Color.clear)
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        }
+                    }
+                }
+            }
+            HStack { Spacer(); Button("关闭") { epgSheetChannel = nil }.keyboardShortcut(.cancelAction) }
+        }
+        .padding(20).frame(width: 520, height: 480)
+        .background(DonbyGlassPalette.canvas(isLight: appState.isLightMode))
     }
 
     private var emptyChannelPlaceholder: some View {
@@ -549,7 +682,7 @@ public struct IPTVModuleView: View {
                 }
             }
 
-            let parsedChannels: [IPTVChannelItem]? = await Task.detached(priority: .userInitiated) {
+            let parsedPayload: (channels: [IPTVChannelItem], epgURL: String?)? = await Task.detached(priority: .userInitiated) {
                 let resolvedText: String?
                 if let fileURL {
                     resolvedText = (try? String(contentsOf: fileURL, encoding: .utf8))
@@ -560,17 +693,24 @@ public struct IPTVModuleView: View {
                 guard let content = resolvedText, !content.isEmpty else {
                     return nil
                 }
-                return Self.parseM3UChannels(from: content, existingURLs: existingURLs)
+                return Self.parseM3UPayload(from: content, existingURLs: existingURLs)
             }.value
 
             guard !Task.isCancelled else { return }
-            guard let parsedChannels else {
+            guard let parsedPayload else {
                 appState.showToast("无法读取 M3U 文件内容", icon: "exclamationmark.triangle", isError: true)
                 return
             }
+            let parsedChannels = parsedPayload.channels
 
             if let urlToSave = remoteURLStringToSave {
                 savedSubscriptionURL = urlToSave
+            }
+            if let epg = parsedPayload.epgURL, !epg.isEmpty {
+                savedEPGURL = epg
+                epgStore.loadIfNeeded(urlString: epg, force: true)
+            } else if !savedEPGURL.isEmpty {
+                epgStore.loadIfNeeded(urlString: savedEPGURL, force: true)
             }
 
             if replaceExisting {
@@ -593,29 +733,44 @@ public struct IPTVModuleView: View {
         }
     }
 
-    nonisolated private static func parseM3UChannels(
+    nonisolated private static func extractM3UAttribute(_ attr: String, in line: String) -> String? {
+        guard let range = line.range(of: "\(attr)=\"") else { return nil }
+        let sub = line[range.upperBound...]
+        guard let endQuote = sub.firstIndex(of: "\"") else { return nil }
+        let val = String(sub[..<endQuote]).trimmingCharacters(in: .whitespacesAndNewlines)
+        return val.isEmpty ? nil : val
+    }
+
+    nonisolated private static func parseM3UPayload(
         from content: String,
         existingURLs: Set<String>
-    ) -> [IPTVChannelItem] {
+    ) -> (channels: [IPTVChannelItem], epgURL: String?) {
         let lines = content.components(separatedBy: .newlines)
         var seenURLs = existingURLs
         var newChannels: [IPTVChannelItem] = []
+        var epgURL: String? = nil
         var currentName: String? = nil
         var currentGroup = "导入频道"
+        var currentTvgId: String? = nil
+        var currentLogo: String? = nil
 
         for rawLine in lines {
-            if Task.isCancelled { return [] }
+            if Task.isCancelled { return ([], nil) }
             let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
             if line.isEmpty { continue }
 
-            if line.hasPrefix("#EXTINF:") {
-                if let groupRange = line.range(of: "group-title=\"") {
-                    let sub = line[groupRange.upperBound...]
-                    if let endQuote = sub.firstIndex(of: "\"") {
-                        let parsedGroup = String(sub[..<endQuote]).trimmingCharacters(in: .whitespacesAndNewlines)
-                        currentGroup = parsedGroup.isEmpty ? "导入频道" : parsedGroup
-                    }
+            if line.hasPrefix("#EXTM3U") {
+                if epgURL == nil {
+                    epgURL = extractM3UAttribute("x-tvg-url", in: line)
+                        ?? extractM3UAttribute("url-tvg", in: line)
                 }
+            } else if line.hasPrefix("#EXTINF:") {
+                if let parsedGroup = extractM3UAttribute("group-title", in: line) {
+                    currentGroup = parsedGroup
+                }
+                currentTvgId = extractM3UAttribute("tvg-id", in: line)
+                    ?? extractM3UAttribute("tvg-name", in: line)
+                currentLogo = extractM3UAttribute("tvg-logo", in: line)
                 if let commaIdx = line.lastIndex(of: ",") {
                     let nameSub = line[line.index(after: commaIdx)...].trimmingCharacters(in: .whitespaces)
                     if !nameSub.isEmpty { currentName = nameSub }
@@ -623,11 +778,19 @@ public struct IPTVModuleView: View {
             } else if !line.hasPrefix("#") {
                 let name = currentName ?? "未知频道 \(newChannels.count + 1)"
                 if seenURLs.insert(line).inserted {
-                    newChannels.append(IPTVChannelItem(name: name, group: currentGroup, urlString: line))
+                    newChannels.append(IPTVChannelItem(
+                        name: name,
+                        group: currentGroup,
+                        urlString: line,
+                        tvgId: currentTvgId,
+                        logoURL: currentLogo
+                    ))
                 }
                 currentName = nil
+                currentTvgId = nil
+                currentLogo = nil
             }
         }
-        return newChannels
+        return (newChannels, epgURL)
     }
 }
