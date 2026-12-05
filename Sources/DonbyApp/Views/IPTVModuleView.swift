@@ -270,15 +270,17 @@ public struct IPTVModuleView: View {
     }
 
     private func epgScheduleSheet(for channel: IPTVChannelItem) -> some View {
-        let progs = epgStore.programs(for: channel)
         let now = epgStore.nowTick
+        let allProgs = epgStore.programs(for: channel)
+        let upcoming = allProgs.filter { $0.stop > now }
+        let progs = upcoming.isEmpty ? allProgs : upcoming
         let primary = DonbyGlassPalette.primaryText(isLight: appState.isLightMode)
         let secondary = DonbyGlassPalette.secondaryText(isLight: appState.isLightMode)
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(channel.name).font(.system(size: 16, weight: .bold)).foregroundStyle(primary)
-                    Text("\(channel.group) · 共 \(progs.count) 条近期节目单").font(.system(size: 11.5)).foregroundStyle(secondary)
+                    Text("\(channel.group) · 后续 \(progs.count) 档节目").font(.system(size: 11.5)).foregroundStyle(secondary)
                 }
                 Spacer()
                 Button {
