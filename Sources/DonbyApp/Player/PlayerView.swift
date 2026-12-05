@@ -454,6 +454,7 @@ public struct PlayerView: View {
             }
         }
         .onDisappear {
+            autoHideBox.setPreventDisplaySleep(false)
             NSCursor.setHiddenUntilMouseMoves(false)
             PlayerWindowController.shared.onWindowCloseRequested = nil
             PlayerWindowController.shared.setTrafficLightsVisible(true, animated: false)
@@ -461,6 +462,9 @@ public struct PlayerView: View {
             if let mm = mouseMonitor { NSEvent.removeMonitor(mm); mouseMonitor = nil }
             if let km = keyMonitor { NSEvent.removeMonitor(km); keyMonitor = nil }
             stopNativeKernel()
+        }
+        .donbyOnChange(of: isPlaying) { playing in
+            autoHideBox.setPreventDisplaySleep(playing)
         }
         .donbyOnChange(of: shouldShowWindowChrome) { visible in
             PlayerWindowController.shared.setTrafficLightsVisible(visible, animated: true)
@@ -471,6 +475,7 @@ public struct PlayerView: View {
             }
         }
         .onAppear {
+            autoHideBox.setPreventDisplaySleep(isPlaying)
             configureAndBindCompanionIfNeeded()
         }
         .task(id: "\(currentItem.id)|\(appState.enableDanmaku)|\(hasRenderedFirstFrame)") {

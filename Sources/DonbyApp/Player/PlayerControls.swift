@@ -204,6 +204,27 @@ final class PlayerAutoHideBox {
     var startupRouteFailureSummaries: [String] = []
     var didSendTraktStopForCurrentItem: Bool = false
     weak var hostWindow: NSWindow? = nil
+    var displaySleepActivity: NSObjectProtocol? = nil
+
+    func setPreventDisplaySleep(_ prevent: Bool) {
+        if prevent {
+            if displaySleepActivity == nil {
+                displaySleepActivity = ProcessInfo.processInfo.beginActivity(
+                    options: [.idleDisplaySleepDisabled, .userInitiated],
+                    reason: "Donby Video Playback"
+                )
+            }
+        } else if let token = displaySleepActivity {
+            ProcessInfo.processInfo.endActivity(token)
+            displaySleepActivity = nil
+        }
+    }
+
+    deinit {
+        if let token = displaySleepActivity {
+            ProcessInfo.processInfo.endActivity(token)
+        }
+    }
 }
 
 struct PlayerHostWindowFinder: NSViewRepresentable {
