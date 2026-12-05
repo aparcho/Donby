@@ -429,7 +429,7 @@ public struct IPTVModuleView: View {
             .buttonStyle(.plain)
 
             VStack(alignment: .leading, spacing: 6) {
-                Text("或直接粘贴 M3U 文本内容")
+                Text("或输入在线 M3U 订阅链接（http/https） / 直接粘贴 M3U 文本内容")
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
 
@@ -492,13 +492,37 @@ public struct IPTVModuleView: View {
         importTask?.cancel()
         let existingURLs = Set(appState.iptvChannels.map(\.urlString))
         importTask = Task {
+            let trimmedRaw = rawText?.trimmingCharacters(in: .whitespacesAndNewlines)
+            var fetchedRemoteText: String? = nil
+            if fileURL == nil,
+               let singleLine = trimmedRaw,
+               !singleLine.contains("\n"),
+               !singleLine.contains("\r"),
+               let remoteURL = URL(string: singleLine),
+               let scheme = remoteURL.scheme?.lowercased(),
+               scheme == "http" || scheme == "https" {
+                do {
+                    var req = URLRequest(url: remoteURL)
+                    req.timeoutInterval = 20
+                    let (data, response) = try await URLSession.shared.data(for: req)
+                    if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+                        appState.showToast("订阅链接返回 HTTP \(http.statusCode)", icon: "exclamationmark.triangle", isError: true)
+                        return
+                    }
+                    fetchedRemoteText = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1)
+                } catch {
+                    appState.showToast("拉取在线 M3U 失败：\(error.localizedDescription)", icon: "exclamationmark.triangle", isError: true)
+                    return
+                }
+            }
+
             let parsedChannels: [IPTVChannelItem]? = await Task.detached(priority: .userInitiated) {
                 let resolvedText: String?
                 if let fileURL {
                     resolvedText = (try? String(contentsOf: fileURL, encoding: .utf8))
                         ?? (try? String(contentsOf: fileURL))
                 } else {
-                    resolvedText = rawText
+                    resolvedText = fetchedRemoteText ?? rawText
                 }
                 guard let content = resolvedText, !content.isEmpty else {
                     return nil
