@@ -193,7 +193,7 @@ public struct IPTVModuleView: View {
     private func iptvChannelCard(_ channel: IPTVChannelItem) -> some View {
         Button {
             if let url = URL(string: channel.urlString) {
-                appState.playDirectURL(url: url, title: channel.name)
+                appState.playDirectURL(url: url, title: channel.name, isLiveStream: true)
             }
         } label: {
             VStack(alignment: .leading, spacing: 10) {
@@ -265,7 +265,7 @@ public struct IPTVModuleView: View {
         .contextMenu {
             Button {
                 if let url = URL(string: channel.urlString) {
-                    appState.playDirectURL(url: url, title: channel.name)
+                    appState.playDirectURL(url: url, title: channel.name, isLiveStream: true)
                 }
             } label: { Label("立即播放", systemImage: "play.fill") }
 

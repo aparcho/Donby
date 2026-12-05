@@ -288,7 +288,7 @@ extension AppState {
         }
     }
 
-    public func playDirectURL(url: URL, title: String, startSeconds: Double = 0) {
+    public func playDirectURL(url: URL, title: String, startSeconds: Double = 0, isLiveStream: Bool = false) {
         let scheme = url.scheme?.lowercased() ?? ""
         let isLocal = url.isFileURL || scheme == "file" || (scheme.isEmpty && url.path.hasPrefix("/"))
         if isLocal && startSeconds == 0,
@@ -319,7 +319,7 @@ extension AppState {
             resolvedTargetURL = url
             resolvedHeaders = [:]
             resolvedTargetIsLocal = isLocal
-            resolvedRouteNote = isLocal ? "本地文件" : "网络链接"
+            resolvedRouteNote = isLocal ? "本地文件" : (isLiveStream ? "IPTV 直播" : "网络链接")
         }
 
         playbackStartGeneration &+= 1
@@ -338,7 +338,7 @@ extension AppState {
         let dummyItem = EmbyItem(
             id: UUID().uuidString,
             name: resolvedTitle,
-            type: "Video",
+            type: isLiveStream ? "TvChannel" : "Video",
             container: dummySource.container,
             mediaSources: [dummySource]
         )

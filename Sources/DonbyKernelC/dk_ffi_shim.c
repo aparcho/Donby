@@ -230,6 +230,7 @@ int dk_shim_open_format(
         av_dict_set(&opts, "fpsprobesize", "4", 0);
         av_dict_set(&opts, "tcp_nodelay", "1", 0);
         av_dict_set(&opts, "buffer_size", "2097152", 0);
+        av_dict_set(&opts, "extension_picky", "0", 0);
         if (ca_file && ca_file[0] != '\0') {
             av_dict_set(&opts, "ca_file", ca_file, 0);
         }

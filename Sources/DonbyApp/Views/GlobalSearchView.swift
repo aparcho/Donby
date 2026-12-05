@@ -455,7 +455,7 @@ public struct GlobalSearchView: View {
                                     appState.globalSearchQuery = localQuery
                                     appState.recordSearchHistory(localQuery)
                                     if let url = URL(string: ch.urlString) {
-                                        appState.playDirectURL(url: url, title: ch.name)
+                                        appState.playDirectURL(url: url, title: ch.name, isLiveStream: true)
                                     }
                                 }
                             )

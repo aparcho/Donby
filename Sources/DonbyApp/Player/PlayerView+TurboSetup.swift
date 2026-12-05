@@ -18,7 +18,9 @@ extension PlayerView {
         startSeconds: Double
     ) -> (handle: TurboStreamByteHandle?, store: TieredAssetChunkStore?, hadWarmCachedHeader: Bool) {
         let lowerURL = urlStr.lowercased()
+        let isLiveChannel = currentItem.type == "TvChannel" || currentResource.routeNote == "IPTV 直播"
         let isRemoteHTTPVOD = (lowerURL.hasPrefix("http://") || lowerURL.hasPrefix("https://"))
+            && !isLiveChannel
             && !lowerURL.contains(".m3u8")
             && !lowerURL.contains(".mpd")
         guard appState.turboEnabled && isRemoteHTTPVOD else {
