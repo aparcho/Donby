@@ -5,6 +5,7 @@ import DonbyCore
 public struct IPTVModuleView: View {
     @EnvironmentObject private var appState: AppState
     @ObservedObject private var epgStore = IPTVEPGStore.shared
+    @ObservedObject private var previewEngine = IPTVChannelPreviewEngine.shared
     @State private var selectedGroup: String = "全部"
     @State private var searchText: String = ""
     @State private var filteredChannels: [IPTVChannelItem] = []
@@ -107,6 +108,30 @@ public struct IPTVModuleView: View {
                 }
                 .buttonStyle(.plain)
 
+                Button {
+                    previewEngine.toggleLivePreview(!previewEngine.livePreviewEnabled)
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: previewEngine.livePreviewEnabled ? "eye.fill" : "eye.slash")
+                            .font(.system(size: 12))
+                        Text("实时画面")
+                            .font(.system(size: 12.5, weight: .medium))
+                    }
+                    .foregroundStyle(previewEngine.livePreviewEnabled ? appState.accentColor : DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(DonbyGlassPalette.cardBackground(isLight: appState.isLightMode))
+                    .clipShape(Capsule())
+                    .overlay(
+                        Capsule().strokeBorder(
+                            previewEngine.livePreviewEnabled ? appState.accentColor.opacity(0.45) : DonbyGlassPalette.separator(isLight: appState.isLightMode),
+                            lineWidth: 0.6
+                        )
+                    )
+                }
+                .buttonStyle(.plain)
+                .help("开启后自动抓帧展示联通频道的最新画面")
+
                 if !savedSubscriptionURL.isEmpty {
                     Button {
                         importM3UAsync(fromFileURL: nil, rawText: savedSubscriptionURL, replaceExisting: true)
@@ -187,9 +212,26 @@ public struct IPTVModuleView: View {
                 if filteredChannels.isEmpty {
                     emptyChannelPlaceholder
                 } else {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 16)], spacing: 16) {
-                        ForEach(filteredChannels) { channel in
-                            iptvChannelCard(channel)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 205, maximum: 260), spacing: 14)], spacing: 16) {
+                        ForEach(Array(filteredChannels.enumerated()), id: \.element.id) { idx, channel in
+                            IPTVChannelCardView(
+                                channel: channel,
+                                indexNumber: idx + 1,
+                                isLightMode: appState.isLightMode,
+                                accentColor: appState.accentColor,
+                                onPlay: {
+                                    if let url = URL(string: channel.urlString) {
+                                        appState.playDirectURL(url: url, title: channel.name, isLiveStream: true)
+                                    }
+                                },
+                                onShowEPG: { epgSheetChannel = channel },
+                                onCopyURL: {
+                                    NSPasteboard.general.clearContents()
+                                    NSPasteboard.general.setString(channel.urlString, forType: .string)
+                                    appState.showToast("已复制频道链接", icon: "doc.on.doc.fill")
+                                },
+                                onDelete: { appState.deleteIPTVChannel(id: channel.id) }
+                            )
                         }
                     }
                     .padding(.horizontal, 28)
@@ -224,154 +266,6 @@ public struct IPTVModuleView: View {
         }
         .sheet(item: $epgSheetChannel) { channel in
             epgScheduleSheet(for: channel)
-        }
-    }
-
-    private func iptvChannelCard(_ channel: IPTVChannelItem) -> some View {
-        let currentProg = epgStore.currentProgram(for: channel)
-        let hasEPG = !epgStore.programs(for: channel).isEmpty
-        return Button {
-            if let url = URL(string: channel.urlString) {
-                appState.playDirectURL(url: url, title: channel.name, isLiveStream: true)
-            }
-        } label: {
-            VStack(alignment: .leading, spacing: 10) {
-                ZStack(alignment: .topTrailing) {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [appState.accentColor.opacity(0.30), Color.purple.opacity(0.16)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                        .frame(height: 104)
-
-                    Group {
-                        if let logo = channel.logoURL, let logoURL = URL(string: logo) {
-                            AsyncImage(url: logoURL) { phase in
-                                switch phase {
-                                case .success(let image):
-                                    image
-                                        .resizable()
-                                        .scaledToFit()
-                                        .frame(maxWidth: 112, maxHeight: 54)
-                                default:
-                                    Image(systemName: "tv")
-                                        .font(.system(size: 30, weight: .light))
-                                        .foregroundStyle(Color.white.opacity(0.35))
-                                }
-                            }
-                        } else {
-                            Image(systemName: "tv")
-                                .font(.system(size: 30, weight: .light))
-                                .foregroundStyle(Color.white.opacity(0.35))
-                        }
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: 104, alignment: .center)
-
-                    HStack(spacing: 6) {
-                        if hasEPG {
-                            Button {
-                                epgSheetChannel = channel
-                            } label: {
-                                Text("节目单")
-                                    .font(.system(size: 9.5, weight: .semibold))
-                                    .foregroundStyle(.white)
-                                    .padding(.horizontal, 7)
-                                    .padding(.vertical, 3)
-                                    .background(Color.black.opacity(0.55))
-                                    .clipShape(Capsule())
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        HStack(spacing: 4) {
-                            Circle().fill(Color.red).frame(width: 6, height: 6)
-                            Text("LIVE")
-                                .font(.system(size: 9.5, weight: .heavy, design: .rounded))
-                                .foregroundStyle(.white)
-                        }
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
-                        .background(Color.black.opacity(0.65))
-                        .clipShape(Capsule())
-                    }
-                    .padding(8)
-                }
-
-                VStack(alignment: .leading, spacing: 5) {
-                    HStack {
-                        Text(channel.name)
-                            .font(.system(size: 13.5, weight: .bold))
-                            .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                            .lineLimit(1)
-                        Spacer()
-                        Text(channel.group)
-                            .font(.system(size: 10.5, weight: .medium))
-                            .foregroundStyle(appState.accentColor)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(appState.accentColor.opacity(0.12))
-                            .clipShape(RoundedRectangle(cornerRadius: 4))
-                    }
-
-                    if let prog = currentProg {
-                        HStack(spacing: 6) {
-                            Text(prog.title)
-                                .font(.system(size: 11.5))
-                                .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
-                                .lineLimit(1)
-                            Spacer(minLength: 4)
-                            Text(prog.timeRangeText)
-                                .font(.system(size: 10, design: .monospaced))
-                                .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode).opacity(0.8))
-                                .lineLimit(1)
-                        }
-                        GeometryReader { geo in
-                            ZStack(alignment: .leading) {
-                                Capsule().fill(DonbyGlassPalette.separator(isLight: appState.isLightMode).opacity(0.6))
-                                Capsule().fill(appState.accentColor)
-                                    .frame(width: max(4, geo.size.width * prog.progress(at: epgStore.nowTick)))
-                            }
-                        }
-                        .frame(height: 2.5)
-                    }
-                }
-            }
-            .padding(12)
-            .background(DonbyGlassPalette.cardBackground(isLight: appState.isLightMode))
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(DonbyGlassPalette.separator(isLight: appState.isLightMode), lineWidth: 0.8)
-            )
-        }
-        .buttonStyle(.plain)
-        .help(currentProg.map { "\($0.title) (\($0.timeRangeText))" } ?? channel.urlString)
-        .contextMenu {
-            Button {
-                if let url = URL(string: channel.urlString) {
-                    appState.playDirectURL(url: url, title: channel.name, isLiveStream: true)
-                }
-            } label: { Label("立即播放", systemImage: "play.fill") }
-
-            if hasEPG {
-                Button {
-                    epgSheetChannel = channel
-                } label: { Label("查看节目单 (EPG)", systemImage: "list.bullet.rectangle") }
-            }
-
-            Button {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(channel.urlString, forType: .string)
-                appState.showToast("已复制频道链接", icon: "doc.on.doc.fill")
-            } label: { Label("复制频道链接", systemImage: "doc.on.doc") }
-
-            Divider()
-
-            Button(role: .destructive) {
-                appState.deleteIPTVChannel(id: channel.id)
-            } label: { Label("删除频道", systemImage: "trash") }
         }
     }
 

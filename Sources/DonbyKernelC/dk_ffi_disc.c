@@ -723,9 +723,16 @@ bool dk_disc_open_thumbnail_input(
     AVFormatContext* fmt_ctx = NULL;
     AVDictionary* opts = NULL;
     av_dict_set(&opts, "scan_all_pmts", "1", 0);
-    if ((strncasecmp(path, "http://", 7) == 0 || strncasecmp(path, "https://", 8) == 0) &&
-        access("/etc/ssl/cert.pem", R_OK) == 0) {
-        av_dict_set(&opts, "ca_file", "/etc/ssl/cert.pem", 0);
+    if (strncasecmp(path, "http://", 7) == 0 || strncasecmp(path, "https://", 8) == 0) {
+        av_dict_set(&opts, "rw_timeout", "4500000", 0);
+        av_dict_set(&opts, "timeout", "4500000", 0);
+        av_dict_set(&opts, "extension_picky", "0", 0);
+        av_dict_set(&opts, "probesize", "524288", 0);
+        av_dict_set(&opts, "analyzeduration", "1200000", 0);
+        av_dict_set(&opts, "user_agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36", 0);
+        if (access("/etc/ssl/cert.pem", R_OK) == 0) {
+            av_dict_set(&opts, "ca_file", "/etc/ssl/cert.pem", 0);
+        }
     }
     if (avformat_open_input(&fmt_ctx, path, NULL, &opts) < 0) {
         if (opts) av_dict_free(&opts);
