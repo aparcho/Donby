@@ -20,10 +20,10 @@ public enum AppUpdateState: Equatable, Sendable {
 @MainActor
 public final class AppUpdateManager: ObservableObject {
     public static let shared = AppUpdateManager()
-    public static let githubLatestReleaseAPI = URL(string: "https://api.github.com/repos/DonJone/Donby/releases/latest")!
-    public static let githubReleasesListAPI = URL(string: "https://api.github.com/repos/DonJone/Donby/releases?per_page=15")!
-    public static let githubStaticManifestURL = URL(string: "https://github.com/DonJone/Donby/releases/latest/download/latest.json")!
-    public static let githubReleasesPageURL = URL(string: "https://github.com/DonJone/Donby/releases")!
+    public static let githubLatestReleaseAPI = URL(string: "https://api.github.com/repos/aparcho/Donby/releases/latest")!
+    public static let githubReleasesListAPI = URL(string: "https://api.github.com/repos/aparcho/Donby/releases?per_page=15")!
+    public static let githubStaticManifestURL = URL(string: "https://github.com/aparcho/Donby/releases/latest/download/latest.json")!
+    public static let githubReleasesPageURL = URL(string: "https://github.com/aparcho/Donby/releases")!
 
     @Published public private(set) var state: AppUpdateState = .idle
     @Published public private(set) var availableRelease: AppReleaseInfo? = nil

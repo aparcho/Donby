@@ -409,7 +409,7 @@ public enum AppVersionComparator {
     public static func parseStaticManifestJSON(
         data: Data,
         preferredArch: String = DonbyAppInfo.preferredUpdateArchitecture,
-        releaseBaseURL: URL = URL(string: "https://github.com/DonJone/Donby/releases")!
+        releaseBaseURL: URL = URL(string: "https://github.com/aparcho/Donby/releases")!
     ) throws -> AppReleaseInfo {
         guard let dto = try? JSONDecoder().decode(StaticManifestDTO.self, from: data) else {
             throw AppUpdateParseError.invalidPayload
