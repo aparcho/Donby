@@ -113,14 +113,15 @@ extension DetailView {
                 .padding(.horizontal, 28)
 
                 ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(alignment: .top, spacing: 15) {
+                    HStack(alignment: .top, spacing: 15) {
                         ForEach(Array(collection.parts.enumerated()), id: \.element.id) { idx, part in
                             seriesCollectionPartCard(part: part, index: idx)
                         }
                     }
                     .padding(.horizontal, 28)
-                    .padding(.vertical, 8)
+                    .padding(.vertical, 10)
                 }
+                .fixedSize(horizontal: false, vertical: true)
             }
         }
     }

@@ -520,7 +520,7 @@ public struct DetailView: View {
             SectionHeaderView(title: "类似作品")
                 .padding(.horizontal, 28)
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: 15) {
+                HStack(alignment: .top, spacing: 15) {
                     ForEach(similarItems) { sim in
                         PosterCardView(
                             item: sim,
@@ -536,8 +536,9 @@ public struct DetailView: View {
                     }
                 }
                 .padding(.horizontal, 28)
-                .padding(.vertical, 8)
+                .padding(.vertical, 10)
             }
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
