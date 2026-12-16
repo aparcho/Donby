@@ -20,7 +20,6 @@ public struct PlayerView: View {
     @State var volume: Float = 1.0
     @State var isMuted: Bool = false
     @State var playbackSpeed: Float = 1.0
-    @State var showRemainingTime: Bool = false
     @State var showControls: Bool = true
     @State var isWindowPinned: Bool = false
     @State var isOpeningMedia: Bool = true
@@ -59,7 +58,6 @@ public struct PlayerView: View {
     @State var finishedItemPendingCleanup: (itemId: String, mediaSourceId: String)? = nil
     @State var prefetchedNextEpisodeResource: (itemId: String, resource: ResolvedPlaybackResource)? = nil
     @State var prefetchedNextEpisodeInFlightId: String? = nil
-    @State var isAdjustingSubtitleLayout: Bool = false
     @State var tracksDrawerSection: TracksDrawerSection = .tracks
     @State var isAutoAligningSubtitle: Bool = false
     @State var lastAutoAlignSummary: String? = nil
@@ -69,6 +67,8 @@ public struct PlayerView: View {
     @State var colorPipelineState = PlayerColorPipelineState()
     @State var telemetryBox = PlayerTelemetryBox()
     @StateObject var companionBox = DonbyPlayerCompanionBox()
+    @StateObject var danmakuController = DanmakuPlayerController()
+    @ObservedObject var danmakuStore = DanmakuSettingsStore.shared
 
     var resolvedServer: EmbyServerConfig {
         appState.servers.first(where: { $0.id == session.server.id }) ?? session.server
@@ -143,9 +143,31 @@ public struct PlayerView: View {
         showControls || isOpeningMedia || openingErrorMessage != nil
     }
 
+    var shouldPreventDisplaySleep: Bool {
+        PlaybackSleepInhibitor.shouldInhibitDisplaySleep(
+            isPlaying: isPlaying,
+            isOpeningMedia: isOpeningMedia,
+            isSwitchingEpisode: episodeSwitchTask != nil,
+            didHandlePlaybackEnded: didHandlePlaybackEnded,
+            hasError: openingErrorMessage != nil
+        )
+    }
+
+    func syncDisplaySleepInhibition(forceDisable: Bool = false) {
+        let shouldInhibit = !forceDisable && shouldPreventDisplaySleep
+        if autoHideBox.sleepInhibitor.setActive(shouldInhibit, reason: "Donby video playback") {
+            DonbyLogger.shared.log(
+                shouldInhibit
+                    ? "已启用防屏保/防息屏电源断言 (PreventUserIdleDisplaySleep)"
+                    : "已释放防屏保/防息屏电源断言",
+                level: .info,
+                subsystem: "Player"
+            )
+        }
+    }
+
     private var effectiveSubtitleOcclusionHeight: CGFloat {
-        guard !isAdjustingSubtitleLayout,
-              activeDrawer == nil,
+        guard activeDrawer == nil,
               hasRenderedFirstFrame,
               !isOpeningMedia,
               openingErrorMessage == nil else {
@@ -222,6 +244,20 @@ public struct PlayerView: View {
                         }
                     }
                 }
+
+            DanmakuLiveOverlayView(
+                track: danmakuController.track,
+                isEnabled: appState.enableDanmaku,
+                isPlaying: isPlaying && hasRenderedFirstFrame && !isWaitingForSeekOrBuffer,
+                playbackRate: Double(playbackSpeed),
+                style: danmakuStore.style,
+                timeOffsetSeconds: danmakuController.timeOffsetSeconds,
+                timeProvider: {
+                    (autoHideBox.liveCurrentTime, autoHideBox.lastObservedPosUptime > 0 ? autoHideBox.lastObservedPosUptime : ProcessInfo.processInfo.systemUptime)
+                }
+            )
+            .allowsHitTesting(false)
+            .ignoresSafeArea()
 
             if let companion = companionBox.companion {
                 companion.makeVideoOverlay(
@@ -373,6 +409,7 @@ public struct PlayerView: View {
             }
             PlayerWindowController.shared.setTrafficLightsVisible(shouldShowWindowChrome, animated: false)
             startNativeKernelPlayback(startSeconds: session.startPositionSeconds)
+            syncDisplaySleepInhibition()
             showControlsAndResetTimer()
 
             // Setup global window monitors for mouse activity and keyboard shortcuts
@@ -454,17 +491,17 @@ public struct PlayerView: View {
             }
         }
         .onDisappear {
-            autoHideBox.setPreventDisplaySleep(false)
             NSCursor.setHiddenUntilMouseMoves(false)
             PlayerWindowController.shared.onWindowCloseRequested = nil
             PlayerWindowController.shared.setTrafficLightsVisible(true, animated: false)
             autoHideBox.autoHideTask?.cancel()
             if let mm = mouseMonitor { NSEvent.removeMonitor(mm); mouseMonitor = nil }
             if let km = keyMonitor { NSEvent.removeMonitor(km); keyMonitor = nil }
+            syncDisplaySleepInhibition(forceDisable: true)
             stopNativeKernel()
         }
-        .donbyOnChange(of: isPlaying) { playing in
-            autoHideBox.setPreventDisplaySleep(playing)
+        .donbyOnChange(of: shouldPreventDisplaySleep) { _ in
+            syncDisplaySleepInhibition()
         }
         .donbyOnChange(of: shouldShowWindowChrome) { visible in
             PlayerWindowController.shared.setTrafficLightsVisible(visible, animated: true)
@@ -475,16 +512,41 @@ public struct PlayerView: View {
             }
         }
         .onAppear {
-            autoHideBox.setPreventDisplaySleep(isPlaying)
             configureAndBindCompanionIfNeeded()
         }
-        .task(id: "\(currentItem.id)|\(appState.enableDanmaku)|\(hasRenderedFirstFrame)") {
+        .task(id: "\(currentItem.id)|\(appState.enableDanmaku)|\(hasRenderedFirstFrame)|\(DanmakuPriorityPolicy.sourcesFingerprint(danmakuStore.effectiveSources(for: resolvedServer)))|\(danmakuStore.priority.fingerprint)") {
             configureAndBindCompanionIfNeeded()
+            await danmakuController.loadIfNeeded(
+                server: resolvedServer,
+                item: currentItem,
+                mediaSource: currentResource.mediaSource,
+                isEnabled: appState.enableDanmaku,
+                hasRenderedFirstFrame: hasRenderedFirstFrame
+            )
             await companionBox.companion?.onMediaOrFirstFrameChanged(
                 item: currentItem,
                 mediaSource: currentResource.mediaSource,
                 enableDanmaku: appState.enableDanmaku,
                 hasRenderedFirstFrame: hasRenderedFirstFrame
+            )
+        }
+        .sheet(isPresented: $danmakuController.showPickerSheet) {
+            DanmakuPickerSheet(
+                sources: DanmakuPriorityPolicy.resolveSources(danmakuController.availableSources(for: resolvedServer)),
+                initialKeyword: currentItem.isEpisode ? (currentItem.seriesName ?? currentItem.name) : currentItem.name,
+                initialSourceId: danmakuController.pickerDefaultSourceId(for: currentItem),
+                onSelectEpisode: { source, animeTitle, allEpisodes, chosenEpisode, comments in
+                    danmakuController.applyManualSelection(
+                        source: source,
+                        animeTitle: animeTitle,
+                        episodes: allEpisodes,
+                        selectedEpisode: chosenEpisode,
+                        comments: comments,
+                        item: currentItem
+                    )
+                    appState.enableDanmaku = true
+                    appState.showToast(L10n.f("danmaku.player.toast.loaded", "已加载 %1$lld 条弹幕 · %2$@", Int(comments.count), String(describing: animeTitle)), icon: "text.bubble.fill")
+                }
             )
         }
         .modifier(
@@ -496,6 +558,7 @@ public struct PlayerView: View {
         )
         .onReceive(progressTimer) { _ in
             handleProgressTimerTick()
+            syncDisplaySleepInhibition()
         }
         .donbyOnChange(of: appState.cachePoolSizeMB) { newValue in
             if let handle = playerHandle {
@@ -588,7 +651,7 @@ public struct PlayerView: View {
         if let handle = playerHandle {
             dk_player_set_volume(handle, newVol, isMuted)
         }
-        appState.showToast("音量: \(Int(newVol * 100))%", icon: newVol == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill")
+        appState.showToast(L10n.f("player.toast.volume", "音量: %lld%%", Int(newVol * 100)), icon: newVol == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill")
         showControlsAndResetTimer()
     }
 }

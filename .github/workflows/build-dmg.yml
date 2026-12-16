@@ -15,13 +15,22 @@ on:
         description: "自定义版本号（留空则自动读取 Tag 或默认版本）"
         required: false
         type: string
+      arch:
+        description: "目标架构（all / arm64 / x86_64）"
+        required: false
+        default: "all"
+        type: choice
+        options:
+          - all
+          - arm64
+          - x86_64
 
 permissions:
   contents: write
 
 concurrency:
-  group: build-dmg-${{ github.ref }}
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+  group: build-dmg-${{ github.event_name == 'workflow_dispatch' && format('dispatch-{0}-{1}', inputs.version || 'latest', inputs.arch || 'all') || github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') && github.event_name != 'workflow_dispatch' }}
 
 jobs:
   preflight:
@@ -38,7 +47,14 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ github.event_name }}" = "pull_request" ]; then
             echo "should_build=true" >> "$GITHUB_OUTPUT"
-            echo 'matrix=[{"arch":"arm64","os":"macos-15"},{"arch":"x86_64","os":"macos-15-intel"}]' >> "$GITHUB_OUTPUT"
+            TARGET_ARCH="${{ inputs.arch || 'all' }}"
+            if [ "$TARGET_ARCH" = "arm64" ]; then
+              echo 'matrix=[{"arch":"arm64","os":"macos-15"}]' >> "$GITHUB_OUTPUT"
+            elif [ "$TARGET_ARCH" = "x86_64" ]; then
+              echo 'matrix=[{"arch":"x86_64","os":"macos-15-intel"}]' >> "$GITHUB_OUTPUT"
+            else
+              echo 'matrix=[{"arch":"arm64","os":"macos-15"},{"arch":"x86_64","os":"macos-15-intel"}]' >> "$GITHUB_OUTPUT"
+            fi
             exit 0
           fi
 
@@ -91,7 +107,7 @@ jobs:
       matrix:
         include: ${{ fromJson(needs.preflight.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
 
     steps:
       - name: Checkout repository
@@ -100,13 +116,93 @@ jobs:
       - name: Verify agent docs & source size gate
         run: python3 ./scripts/check_agent_docs.py
 
+      - name: Cache Intel x86_64 media dependencies (conda-forge + libbluray/libudfread)
+        if: matrix.arch == 'x86_64'
+        id: deps-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/donby-deps-x86_64
+          key: deps-x86_64-conda-ffmpeg-libass-bluray150-udfread120-v2
+
       - name: Install FFmpeg, libass, libbluray, libudfread & Rust toolchain
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
           HOMEBREW_NO_INSTALL_CLEANUP: "1"
         run: |
-          brew install ffmpeg libass libbluray libudfread
-          command -v cargo >/dev/null 2>&1 || brew install rust
+          if [ "${{ matrix.arch }}" = "x86_64" ]; then
+            DEPS_PREFIX="${HOME}/donby-deps-x86_64"
+            export PKG_CONFIG_PATH="${DEPS_PREFIX}/lib/pkgconfig"
+            check_x86_deps() {
+              for h in libavformat/avformat.h libavcodec/avcodec.h libavutil/avutil.h libswresample/swresample.h libswscale/swscale.h ass/ass.h libbluray/bluray.h udfread/udfread.h; do
+                test -f "${DEPS_PREFIX}/include/${h}" || return 1
+              done
+              for l in avformat avcodec avutil swresample swscale ass bluray udfread; do
+                test -e "${DEPS_PREFIX}/lib/lib${l}.dylib" || return 1
+              done
+              if otool -L "${DEPS_PREFIX}/lib/libbluray.dylib" "${DEPS_PREFIX}/lib/libudfread.dylib" | grep -qE "(/usr/local|/opt/homebrew)"; then
+                return 1
+              fi
+            }
+            if check_x86_deps; then
+              echo "Intel x86_64 media dependencies cache hit: all required headers and dylibs are present."
+            else
+              echo "==> Installing prebuilt x86_64 FFmpeg & libass via conda-forge (micromamba)..."
+              MAMBA_BIN="${RUNNER_TEMP}/micromamba"
+              curl -fsSL "https://micro.mamba.pm/api/micromamba/osx-64/latest" | tar -xj -C "${RUNNER_TEMP}" bin/micromamba
+              mv "${RUNNER_TEMP}/bin/micromamba" "${MAMBA_BIN}"
+              "${MAMBA_BIN}" create -y -p "${DEPS_PREFIX}" -c conda-forge \
+                ffmpeg libass pkg-config meson ninja
+
+              echo "==> Building libudfread 1.2.0 & libbluray 1.5.0 into ${DEPS_PREFIX}..."
+              SRC_WORK="${RUNNER_TEMP}/videolan-src"
+              mkdir -p "${SRC_WORK}"
+              export PATH="${DEPS_PREFIX}/bin:${PATH}"
+              export CC="/usr/bin/clang"
+              export CXX="/usr/bin/clang++"
+              export MACOSX_DEPLOYMENT_TARGET="13.0"
+              export CFLAGS="-arch x86_64 -mmacosx-version-min=13.0"
+              export LDFLAGS="-arch x86_64 -mmacosx-version-min=13.0 -Wl,-headerpad_max_install_names"
+
+              curl -fsSL "https://code.videolan.org/videolan/libudfread/-/archive/1.2.0/libudfread-1.2.0.tar.gz" -o "${SRC_WORK}/libudfread.tar.gz"
+              tar -xzf "${SRC_WORK}/libudfread.tar.gz" -C "${SRC_WORK}"
+              meson setup "${SRC_WORK}/libudfread-1.2.0/build" "${SRC_WORK}/libudfread-1.2.0" \
+                --prefix="${DEPS_PREFIX}" --libdir=lib --buildtype=release -Ddefault_library=shared
+              meson compile -C "${SRC_WORK}/libudfread-1.2.0/build"
+              meson install -C "${SRC_WORK}/libudfread-1.2.0/build"
+
+              curl -fsSL "https://download.videolan.org/pub/videolan/libbluray/1.5.0/libbluray-1.5.0.tar.xz" -o "${SRC_WORK}/libbluray.tar.xz"
+              tar -xf "${SRC_WORK}/libbluray.tar.xz" -C "${SRC_WORK}"
+              meson setup "${SRC_WORK}/libbluray-1.5.0/build" "${SRC_WORK}/libbluray-1.5.0" \
+                --prefix="${DEPS_PREFIX}" --libdir=lib --buildtype=release -Ddefault_library=shared \
+                -Denable_tools=false -Denable_examples=false -Denable_docs=false -Dbdj_jar=disabled \
+                -Dembed_udfread=false -Dfreetype=disabled -Dfontconfig=disabled -Dlibxml2=disabled
+              meson compile -C "${SRC_WORK}/libbluray-1.5.0/build"
+              meson install -C "${SRC_WORK}/libbluray-1.5.0/build"
+
+              check_x86_deps
+              echo "Intel x86_64 media dependencies installed successfully."
+            fi
+            # Expose only the 8 media header/library families to SwiftPM so conda-forge's
+            # ncurses/iconv/zlib headers (e.g. unctrl.h) never shadow macOS SDK Darwin modules.
+            SWIFT_PREFIX="${DEPS_PREFIX}/donby-prefix"
+            rm -rf "${SWIFT_PREFIX}"
+            mkdir -p "${SWIFT_PREFIX}/include" "${SWIFT_PREFIX}/lib"
+            for d in libavformat libavcodec libavutil libswresample libswscale ass libbluray udfread; do
+              ln -s "${DEPS_PREFIX}/include/${d}" "${SWIFT_PREFIX}/include/${d}"
+            done
+            for l in avformat avcodec avutil swresample swscale ass bluray udfread; do
+              for f in "${DEPS_PREFIX}/lib/lib${l}"*.dylib; do
+                test -e "${f}" && ln -s "${f}" "${SWIFT_PREFIX}/lib/$(basename "${f}")"
+              done
+            done
+            echo "DONBY_DEPS_PREFIX=${SWIFT_PREFIX}" >> "${GITHUB_ENV}"
+          else
+            brew install ffmpeg libass libbluray libudfread
+          fi
+          if ! command -v cargo >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+            echo "${HOME}/.cargo/bin" >> "${GITHUB_PATH}"
+          fi
 
       - name: Resolve build version
         id: meta
@@ -127,6 +223,12 @@ jobs:
           DONBY_ARCH: ${{ matrix.arch }}
           DONBY_VERSION: ${{ steps.meta.outputs.version }}
         run: |
+          if [ "${{ matrix.arch }}" = "x86_64" ]; then
+            export DONBY_DEPS_PREFIX="${DONBY_DEPS_PREFIX:-${HOME}/donby-deps-x86_64/donby-prefix}"
+            test -f "${DONBY_DEPS_PREFIX}/include/libavcodec/avcodec.h"
+            test -e "${DONBY_DEPS_PREFIX}/lib/libavcodec.dylib"
+            echo "Using x86_64 media deps prefix: ${DONBY_DEPS_PREFIX}"
+          fi
           chmod +x build_app.sh build_kernel.sh scripts/package_dmg.sh
           ./scripts/package_dmg.sh
 
@@ -136,7 +238,7 @@ jobs:
           lipo -archs Donby.app/Contents/MacOS/Donby | grep -q "${{ matrix.arch }}"
           echo "=== Main Executable Dynamic Links ==="
           otool -L Donby.app/Contents/MacOS/Donby
-          if otool -L Donby.app/Contents/MacOS/Donby Donby.app/Contents/Frameworks/*.dylib | grep -E "(/opt/homebrew|/usr/local|/usr/lib/libhvf\.dylib)"; then
+          if otool -L Donby.app/Contents/MacOS/Donby Donby.app/Contents/Frameworks/*.dylib | grep -E "(/opt/homebrew|/usr/local|${HOME}/donby-deps|/usr/lib/libhvf\.dylib)"; then
             echo "ERROR: Found unbundled external Homebrew or incompatible macOS 26+ dylib paths!" >&2
             exit 1
           fi
@@ -157,7 +259,9 @@ jobs:
   publish-release:
     name: Merge Multi-Arch Assets & Publish GitHub Release
     needs: [preflight, build-macos-dmg]
-    if: startsWith(github.ref, 'refs/tags/v') && needs.preflight.outputs.should_build == 'true'
+    # always(): publish whichever architectures succeeded, so a slow/failed Intel leg
+    # no longer blocks the arm64 assets from reaching the release.
+    if: always() && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.version != '')) && needs.preflight.result == 'success' && needs.preflight.outputs.should_build == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Download built architecture artifacts
@@ -169,8 +273,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="${GITHUB_REF_NAME}"
-          VER="${TAG#v}"
+          if [ -n "${{ inputs.version }}" ]; then
+            VER="${{ inputs.version }}"
+            VER="${VER#v}"
+            TAG="v${VER}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+            VER="${TAG#v}"
+          fi
           mkdir -p merged existing
           if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
             RELEASE_EXISTS=1
@@ -242,6 +352,11 @@ jobs:
               json.dump(out_manifest, f, ensure_ascii=False, indent=2)
               f.write("\n")
           PY
+
+          if ! ls merged/*.dmg >/dev/null 2>&1; then
+            echo "ERROR: No architecture artifacts were built; nothing to publish." >&2
+            exit 1
+          fi
 
           if [ "$RELEASE_EXISTS" = "1" ]; then
             gh release upload "$TAG" merged/* --repo "${{ github.repository }}" --clobber

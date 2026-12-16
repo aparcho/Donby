@@ -202,8 +202,32 @@ int32_t       dk_player_copy_last_open_error(const DKPlayer* player, char* out_b
 
 CGImageRef    dk_extract_video_thumbnail(const char* file_path_or_url, double target_sec);
 
-// Zero-dependency Rust Media Data Plane (2A: GlobalSlabPool, sparse DKChunkStore, AVIO bridge & download assembler)
+// Persistent timeline preview thumbnailer (local/downloaded paths & DKChunkStore with optional on-demand chunk fetch)
+typedef struct DKThumbnailer DKThumbnailer;
 typedef struct DKChunkStore DKChunkStore;
+typedef bool (*DKThumbnailFetchChunkFn)(void* opaque, int32_t chunk_idx);
+DKThumbnailer* dk_thumbnailer_create_from_path(const char* file_path_or_url);
+DKThumbnailer* dk_thumbnailer_create_from_store(DKChunkStore* store);
+bool           dk_thumbnailer_has_index(const DKThumbnailer* thumb);
+bool           dk_thumbnailer_ensure_index(
+    DKThumbnailer* thumb,
+    void* fetch_opaque,
+    DKThumbnailFetchChunkFn fetch_chunk_cb,
+    int32_t max_fetch_chunks
+);
+CGImageRef     dk_thumbnailer_extract(DKThumbnailer* thumb, double target_sec, int32_t max_width, double max_pts_delta_sec);
+CGImageRef     dk_thumbnailer_extract_with_fetch(
+    DKThumbnailer* thumb,
+    double target_sec,
+    int32_t max_width,
+    double max_pts_delta_sec,
+    void* fetch_opaque,
+    DKThumbnailFetchChunkFn fetch_chunk_cb,
+    int32_t max_fetch_chunks
+);
+void           dk_thumbnailer_destroy(DKThumbnailer* thumb);
+
+// Zero-dependency Rust Media Data Plane (2A: GlobalSlabPool, sparse DKChunkStore, AVIO bridge & download assembler)
 typedef struct DKStreamBridge DKStreamBridge;
 typedef struct DKDownloadAssembler DKDownloadAssembler;
 
@@ -241,6 +265,7 @@ bool          dk_net_store_has_chunk(DKChunkStore* store, int32_t chunk_index);
 void          dk_net_store_write_slice(DKChunkStore* store, int32_t chunk_index, const uint8_t* data, int32_t len, bool cache_in_l1);
 int32_t       dk_net_store_read_bytes(DKChunkStore* store, int32_t chunk_index, int32_t offset_in_chunk, uint8_t* dst, int32_t count);
 void          dk_net_store_get_progress(DKChunkStore* store, int64_t* out_cached_bytes, int64_t* out_total_bytes, bool* out_fully_cached);
+int64_t       dk_net_store_contiguous_cached_end_offset(DKChunkStore* store, int64_t from_offset);
 int32_t       dk_net_store_copy_completed_indices(DKChunkStore* store, int32_t* out_indices, int32_t max_count);
 void          dk_net_store_evict_behind_cursor(DKChunkStore* store, int32_t cursor_chunk, int32_t keep_back);
 void          dk_net_store_evict_distant_chunks(DKChunkStore* store, int32_t center_chunk, int32_t keep_back, int32_t keep_ahead);

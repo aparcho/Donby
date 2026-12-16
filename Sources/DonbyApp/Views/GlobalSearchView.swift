@@ -70,7 +70,10 @@ public struct GlobalSearchView: View {
     }
 
     private var configuredServers: [EmbyServerConfig] {
-        appState.servers.filter { !$0.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        appState.servers.filter {
+            !$0.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                && (!appState.hideEncryptedServers || !$0.isEncrypted)
+        }
     }
 
     private var effectiveSelectedServerId: UUID? {
@@ -291,7 +294,7 @@ public struct GlobalSearchView: View {
                             .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
 
-                        TextField("搜索电影、电视剧、演员、本地视频或 IPTV 频道...", text: $localQuery)
+                        TextField(L10n.t("search.placeholder.001", "搜索电影、电视剧、演员、本地视频或 IPTV 频道..."), text: $localQuery)
                             .textFieldStyle(.plain)
                             .donbyFocusEffectDisabled()
                             .font(.system(size: 15))
@@ -343,7 +346,7 @@ public struct GlobalSearchView: View {
                         Button {
                             localFilterChip = chip
                         } label: {
-                            Text(chip)
+                            Text(chip == "全部" ? L10n.t("common.all", "全部") : chip == "电影" ? L10n.t("search.chip.movies", "电影") : chip == "电视剧" ? L10n.t("search.chip.series", "电视剧") : L10n.t("search.chip.local_network", "本地/网络"))
                                 .font(.system(size: 12, weight: isSel ? .bold : .medium))
                                 .foregroundStyle(isSel ? appState.accentTextColor : DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                                 .padding(.horizontal, 14)
@@ -357,7 +360,7 @@ public struct GlobalSearchView: View {
                     Spacer()
 
                     if !trimmedLocalQuery.isEmpty && isSnapshotCurrent {
-                        Text("共找到 \(totalResultCount) 条结果")
+                        Text(L10n.f("search.label.002", "共找到 %@ 条结果", "\(totalResultCount)"))
                             .font(.system(size: 12))
                             .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                     }
@@ -391,6 +394,7 @@ public struct GlobalSearchView: View {
                                         VStack(alignment: .leading, spacing: 14) {
                                             SearchServerSectionHeader(
                                                 server: group.server,
+                                                disambiguationSubtitle: group.server.disambiguationSubtitle(in: configuredServers),
                                                 count: group.items.count,
                                                 isLightMode: appState.isLightMode,
                                                 accentColor: appState.accentColor
@@ -594,22 +598,53 @@ public struct GlobalSearchView: View {
 
             let resultsByServerId = await withTaskGroup(of: (UUID, [EmbyItem]).self) { group in
                 for server in servers {
+                    let serverLabel = server.disambiguatedDisplayTitle(in: servers)
                     group.addTask {
+                        func runRemoteSearch() async throws -> [EmbyItem] {
+                            if let ext = DonbyMediaServiceRegistry.shared.provider(for: server.type) {
+                                return try await ext.search(server: server, query: trimmed, limit: 48).items
+                            }
+                            let resp = try await EmbyClient.shared.fetchItems(
+                                server: server,
+                                includeItemTypes: "Movie,Series,Video,BoxSet",
+                                searchTerm: trimmed,
+                                limit: 48
+                            )
+                            return resp.items
+                        }
+
                         let items: [EmbyItem]
-                        if let ext = DonbyMediaServiceRegistry.shared.provider(for: server.type) {
-                            if let res = try? await ext.search(server: server, query: trimmed, limit: 48) {
-                                items = res.items
+                        do {
+                            items = try await runRemoteSearch()
+                        } catch let err as EmbyClientError {
+                            if case .httpStatus(429, _) = err {
+                                try? await Task.sleep(nanoseconds: 600_000_000)
+                                do {
+                                    items = try await runRemoteSearch()
+                                } catch {
+                                    DonbyLogger.shared.log(
+                                        "全局搜索重试仍失败 [\(serverLabel)]: \(error.localizedDescription)",
+                                        level: .warning,
+                                        subsystem: "Search"
+                                    )
+                                    items = []
+                                }
                             } else {
+                                DonbyLogger.shared.log(
+                                    "全局搜索失败 [\(serverLabel)]: \(err.localizedDescription)",
+                                    level: .warning,
+                                    subsystem: "Search"
+                                )
                                 items = []
                             }
-                        } else if let resp = try? await EmbyClient.shared.fetchItems(
-                            server: server,
-                            includeItemTypes: "Movie,Series,Video,BoxSet",
-                            searchTerm: trimmed,
-                            limit: 48
-                        ) {
-                            items = resp.items
-                        } else {
+                        } catch {
+                            if !(error is CancellationError) {
+                                DonbyLogger.shared.log(
+                                    "全局搜索失败 [\(serverLabel)]: \(error.localizedDescription)",
+                                    level: .warning,
+                                    subsystem: "Search"
+                                )
+                            }
                             items = []
                         }
                         return (server.id, items)
@@ -648,12 +683,12 @@ public struct GlobalSearchView: View {
                     Image(systemName: "clock.arrow.circlepath")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
-                    Text("搜索历史")
+                    Text(L10n.t("search.label.003", "搜索历史"))
                         .font(.system(size: 15, weight: .bold))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                 }
                 Spacer()
-                Button("清空") {
+                Button(L10n.t("search.action.004", "清空")) {
                     appState.clearSearchHistory()
                 }
                 .buttonStyle(.plain)
@@ -692,10 +727,10 @@ public struct GlobalSearchView: View {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 36))
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode).opacity(0.6))
-                    Text("搜索 Emby / UHDNow 媒体库、本地视频或直播频道")
+                    Text(L10n.t("search.label.005", "搜索 Emby / UHDNow 媒体库、本地视频或直播频道"))
                         .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                    Text("配置并连接服务器后，可在此实时检索影片")
+                    Text(L10n.t("search.label.006", "配置并连接服务器后，可在此实时检索影片"))
                         .font(.system(size: 12))
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                 }
@@ -704,11 +739,11 @@ public struct GlobalSearchView: View {
             } else {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack(spacing: 8) {
-                        Text("近期更新与推荐")
+                        Text(L10n.t("search.label.007", "近期更新与推荐"))
                             .font(.system(size: 15, weight: .bold))
                             .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                         if let srv = displayServer {
-                            Text(srv.cardDisplayTitle)
+                            Text(srv.disambiguatedDisplayTitle(in: configuredServers))
                                 .font(.system(size: 11.5, weight: .semibold))
                                 .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                                 .padding(.horizontal, 8)
@@ -746,10 +781,10 @@ public struct GlobalSearchView: View {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 40))
                 .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode).opacity(0.6))
-            Text("未找到与 “\(trimmedLocalQuery)” 相关的结果")
+            Text(L10n.f("search.label.008", "未找到与 “%@” 相关的结果", "\(trimmedLocalQuery)"))
                 .font(.system(size: 14, weight: .medium))
                 .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-            Text("请尝试更换搜索关键词，或检查名称拼写")
+            Text(L10n.t("search.label.009", "请尝试更换搜索关键词，或检查名称拼写"))
                 .font(.system(size: 12))
                 .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
         }

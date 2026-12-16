@@ -68,7 +68,7 @@ extension PlayerView {
                 if autoHideBox.lastObservedPos < 0 || abs(newPos - autoHideBox.lastObservedPos) > 0.04 {
                     autoHideBox.lastObservedPos = newPos
                     autoHideBox.lastObservedPosUptime = nowUptime
-                    if isWaitingForSeekOrBuffer {
+                    if isWaitingForSeekOrBuffer && !isSettlingSeek {
                         withAnimation(.easeOut(duration: 0.14)) {
                             isWaitingForSeekOrBuffer = false
                         }
@@ -84,16 +84,18 @@ extension PlayerView {
             } else if isWaitingForSeekOrBuffer {
                 isWaitingForSeekOrBuffer = false
             }
-            let newBuffered = dk_player_get_buffered_duration(handle)
-            autoHideBox.liveBufferedAheadSeconds = newBuffered
-            if hudVisible {
-                telemetryBox.updateBufferedAhead(newBuffered, syncLegacy: needsLegacyMediaInfo)
-            }
             let dur = dk_player_get_duration(handle)
+            let effectiveDuration = dur > 0 ? dur : (currentItem.durationSeconds > 0 ? currentItem.durationSeconds : telemetryBox.duration)
             if dur > 0 {
                 telemetryBox.updateDuration(dur, syncLegacy: needsLegacyMediaInfo)
             } else if currentItem.durationSeconds > 0 {
                 telemetryBox.updateDuration(currentItem.durationSeconds, syncLegacy: needsLegacyMediaInfo)
+            }
+            let newBuffered = dk_player_get_buffered_duration(handle)
+            let displayBuffered = resolveEffectiveBufferedAheadSeconds(demuxBuffered: newBuffered, currentTime: livePos, duration: effectiveDuration)
+            autoHideBox.liveBufferedAheadSeconds = displayBuffered
+            if hudVisible {
+                telemetryBox.updateBufferedAhead(displayBuffered, syncLegacy: needsLegacyMediaInfo)
             }
             let needsColorSanitize = hasRenderedFirstFrame && !PlayerColorPipelineState.isDynamicRangeTargetAvailable(
                 colorPipelineState.dynamicRange,
@@ -178,7 +180,7 @@ extension PlayerView {
                 if let idx = session.episodesQueue.firstIndex(where: { $0.id == currentItem.id }),
                    session.episodesQueue.indices.contains(idx + 1) {
                     let nextEp = session.episodesQueue[idx + 1]
-                    appState.showToast("正在自动连播下一集: \(nextEp.name)", icon: "forward.end.fill")
+                    appState.showToast(L10n.f("player.toast.autoplay_next", "正在自动连播下一集: %@", String(describing: nextEp.name)), icon: "forward.end.fill")
                     switchToEpisode(nextEp)
                     return
                 }
@@ -187,7 +189,7 @@ extension PlayerView {
                 isPlaying = false
                 isOpeningMedia = false
                 isWaitingForSeekOrBuffer = false
-                openingErrorMessage = "媒体流读取中断或网络连接异常，请检查网络或更换线路"
+                openingErrorMessage = L10n.t("player.error.stream_interrupted", "媒体流读取中断或网络连接异常，请检查网络或更换线路")
                 DonbyLogger.shared.log("播放内核报告流读取异常中断 (DK_STATE_ERROR)", level: .error, subsystem: "Player")
                 return
             }
@@ -209,7 +211,7 @@ extension PlayerView {
                 break
             case .recover:
                 DonbyLogger.shared.log("触发播放卡顿自动恢复 at \(String(format: "%.1fs", livePos))", level: .warning, subsystem: "PlaybackHealth")
-                appState.showToast("缓冲停滞，正在自动重连当前位置...", icon: "arrow.clockwise")
+                appState.showToast(L10n.t("player.toast.stall_reconnecting", "缓冲停滞，正在自动重连当前位置..."), icon: "arrow.clockwise")
                 startNativeKernelPlayback(startSeconds: livePos, resetHealthPolicy: false)
                 return
             case .fail(let reason):
@@ -217,7 +219,7 @@ extension PlayerView {
                 isPlaying = false
                 isOpeningMedia = false
                 isWaitingForSeekOrBuffer = false
-                openingErrorMessage = "媒体流连续恢复失败，请尝试切换线路 (\(reason))"
+                openingErrorMessage = L10n.f("player.error.recovery_failed", "媒体流连续恢复失败，请尝试切换线路 (%@)", String(describing: reason))
                 DonbyLogger.shared.log("播放健康检查终止: \(reason)", level: .error, subsystem: "PlaybackHealth")
                 return
             }
@@ -272,7 +274,7 @@ extension PlayerView {
                 guard !Task.isCancelled, self.activePlaybackGeneration == expectedGeneration else { return }
                 self.autoHideBox.lineReloadTask = nil
                 self.isOpeningMedia = false
-                self.openingErrorMessage = "重新解析播放地址失败: \(error.localizedDescription)"
+                self.openingErrorMessage = L10n.f("player.error.reresolve_failed", "重新解析播放地址失败: %@", error.localizedDescription)
             }
         }
     }
@@ -354,6 +356,13 @@ extension PlayerView {
         let preparedTurboStore = turboSetup.store
         let hadWarmCachedHeader = turboSetup.hadWarmCachedHeader
         self.activeTurboHandle = preparedTurboHandle
+        if currentResource.isLocalOrOfflineMedia {
+            telemetryBox.previewEngine.configure(localPath: urlStr)
+        } else if let preparedTurboStore {
+            telemetryBox.previewEngine.configure(chunkStore: preparedTurboStore, turboHandle: preparedTurboHandle)
+        } else {
+            telemetryBox.previewEngine.reset()
+        }
 
         let srv = resolvedServer
         let serverCapDesc = appState.serverCapabilities[srv.id].map { String($0.activeVideoDeliveryLimit) } ?? "none"
@@ -366,6 +375,7 @@ extension PlayerView {
         )
         DonbyLogger.shared.log(attemptMeta.openLogMessage, level: .info, subsystem: "Player")
 
+        let (styleSnap, initialAnchor) = (appState.subtitleStyle, resolvedDualAnchorMode()) // MainActor snapshot: no hops before open
         Task.detached(priority: .userInitiated) {
             let prefetchedExtSubTask: Task<(url: URL, text: String, isAss: Bool)?, Never>? = preExternalSub.map { extItem in
                 Task.detached(priority: .utility) {
@@ -391,7 +401,7 @@ extension PlayerView {
                     guard self.activePlaybackGeneration == thisGeneration else { return }
                     self.activeTurboHandle = nil
                     self.releasePlaybackNetworkPriority()
-                    self.openingErrorMessage = "初始化原生播放内核失败"
+                    self.openingErrorMessage = L10n.t("player.error.kernel_init_failed", "初始化原生播放内核失败")
                     self.isOpeningMedia = false
                 }
                 return
@@ -402,8 +412,6 @@ extension PlayerView {
                 dk_player_destroy(handle)
                 return
             }
-            let styleSnap = await MainActor.run { appState.subtitleStyle }
-            let initialAnchor = await MainActor.run { resolvedDualAnchorMode() }
             var initialSubCfg = Self.makeKernelSubtitleStyleConfig(styleSnap, anchorMode: initialAnchor)
             dk_player_set_subtitle_style(handle, &initialSubCfg)
             dk_player_set_buffer_limit_mb(handle, cachePoolMB)
@@ -670,6 +678,7 @@ extension PlayerView {
         releasePlaybackNetworkPriority()
         episodeSwitchTask?.cancel()
         episodeSwitchTask = nil
+        telemetryBox.previewEngine.reset()
         telemetryBox.updateDownloadSpeed(0.0, syncLegacy: true)
         telemetryBox.updateBufferedAhead(0, syncLegacy: true)
         skipBannerLabel = nil
@@ -727,19 +736,19 @@ extension PlayerView {
     func seekRelative(_ delta: Double) {
         let base = autoHideBox.pendingCoalescedSeekTarget ?? autoHideBox.liveCurrentTime
         let target = max(0, min(telemetryBox.duration, base + delta))
-        autoHideBox.pendingCoalescedSeekTarget = target
-        lastSeekCommitUptime = ProcessInfo.processInfo.systemUptime
-        lastSeekCommitTarget = target
-        autoHideBox.liveCurrentTime = target
-        telemetryBox.updateCurrentTime(target, force: true, syncLegacy: activeDrawer == .mediaInfo)
-
+        if autoHideBox.coalescedSeekTask == nil { seekTo(target) } else { // leading edge: dispatch at 0ms
+            autoHideBox.pendingCoalescedSeekTarget = target
+            lastSeekCommitUptime = ProcessInfo.processInfo.systemUptime
+            lastSeekCommitTarget = target
+            autoHideBox.liveCurrentTime = target
+            telemetryBox.updateCurrentTime(target, force: true, syncLegacy: activeDrawer == .mediaInfo)
+        }
         autoHideBox.coalescedSeekTask?.cancel()
         autoHideBox.coalescedSeekTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 70_000_000)
             guard !Task.isCancelled else { return }
-            let finalTarget = autoHideBox.pendingCoalescedSeekTarget ?? target
-            autoHideBox.pendingCoalescedSeekTarget = nil
             autoHideBox.coalescedSeekTask = nil
+            guard let finalTarget = autoHideBox.pendingCoalescedSeekTarget else { return }
             seekTo(finalTarget)
         }
     }
@@ -757,6 +766,8 @@ extension PlayerView {
         autoHideBox.liveCurrentTime = seconds
         telemetryBox.updateCurrentTime(seconds, force: true, syncLegacy: activeDrawer == .mediaInfo)
         if let handle = playerHandle {
+            let curPos = dk_player_get_position(handle) // uncached seek: show buffering now, not after 0.48s stall
+            if isPlaying, !currentResource.isLocalOrOfflineMedia, seconds < curPos - 0.5 || seconds > curPos + autoHideBox.liveBufferedAheadSeconds { isWaitingForSeekOrBuffer = true }
             dk_player_seek(handle, seconds, accurate)
             activeTurboHandle?.wakeWaitingReads()
         }

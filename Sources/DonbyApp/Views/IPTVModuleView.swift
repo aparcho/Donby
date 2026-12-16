@@ -76,17 +76,17 @@ public struct IPTVModuleView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("IPTV 电视直播")
+                    Text(L10n.t("iptv.label.001", "IPTV 电视直播"))
                         .font(.system(size: 19, weight: .bold))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                    Text(epgStore.isLoading ? "正在同步 EPG 节目单..." : (epgStore.loadedChannelCount > 0 ? "HLS 直播源与 M3U 频道管理 · EPG 已载入 \(epgStore.loadedChannelCount) 频道" : "HLS 直播源与 M3U 频道管理"))
+                    Text(epgStore.isLoading ? "正在同步 EPG 节目单..." : (epgStore.loadedChannelCount > 0 ? "\(L10n.t("iptv.label.002", "HLS 直播源与 M3U 频道管理")) · EPG 已载入 \(epgStore.loadedChannelCount) 频道" : L10n.t("iptv.label.002", "HLS 直播源与 M3U 频道管理")))
                         .font(.system(size: 11.5))
                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                 }
 
                 Spacer()
 
-                DonbySearchPillField(placeholder: "搜索频道名称或地址", text: $searchText, width: 220)
+                DonbySearchPillField(placeholder: L10n.t("iptv.placeholder.003", "搜索频道名称或地址"), text: $searchText, width: 220)
 
                 Button {
                     newChannelName = ""
@@ -97,7 +97,7 @@ public struct IPTVModuleView: View {
                     HStack(spacing: 5) {
                         Image(systemName: "plus.circle.fill")
                             .font(.system(size: 12.5))
-                        Text("添加频道")
+                        Text(L10n.t("iptv.label.004", "添加频道"))
                             .font(.system(size: 12.5, weight: .semibold))
                     }
                     .foregroundStyle(appState.accentTextColor)
@@ -164,7 +164,7 @@ public struct IPTVModuleView: View {
                     HStack(spacing: 5) {
                         Image(systemName: "tray.and.arrow.down.fill")
                             .font(.system(size: 12.5))
-                        Text("导入 M3U 订阅")
+                        Text(L10n.t("iptv.label.005", "导入 M3U 订阅"))
                             .font(.system(size: 12.5, weight: .medium))
                     }
                     .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
@@ -190,7 +190,7 @@ public struct IPTVModuleView: View {
                         Button {
                             selectedGroup = grp
                         } label: {
-                            Text(grp)
+                            Text(grp == "全部" ? L10n.t("common.all", "全部") : grp)
                                 .font(.system(size: 12, weight: isSel ? .bold : .medium))
                                 .foregroundStyle(isSel ? appState.accentTextColor : DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                                 .padding(.horizontal, 14)
@@ -328,7 +328,7 @@ public struct IPTVModuleView: View {
                     }
                 }
             }
-            HStack { Spacer(); Button("关闭") { epgSheetChannel = nil }.keyboardShortcut(.cancelAction) }
+            HStack { Spacer(); Button(L10n.t("common.close", "关闭")) { epgSheetChannel = nil }.keyboardShortcut(.cancelAction) }
         }
         .padding(20).frame(width: 520, height: 480)
         .background(DonbyGlassPalette.canvas(isLight: appState.isLightMode))
@@ -339,7 +339,7 @@ public struct IPTVModuleView: View {
             Image(systemName: "sparkles.tv")
                 .font(.system(size: 40))
                 .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode).opacity(0.6))
-            Text("当前分组下暂无直播频道")
+            Text(L10n.t("iptv.label.010", "当前分组下暂无直播频道"))
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
         }
@@ -349,25 +349,25 @@ public struct IPTVModuleView: View {
 
     private var addChannelSheetContent: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text("添加 IPTV 频道")
+            Text(L10n.t("iptv.label.011", "添加 IPTV 频道"))
                 .font(.system(size: 16, weight: .bold))
                 .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
 
             VStack(alignment: .leading, spacing: 6) {
-                Text("频道名称")
+                Text(L10n.t("iptv.label.012", "频道名称"))
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
-                TextField("如：CCTV 4K 超高清", text: $newChannelName)
+                TextField(L10n.t("iptv.placeholder.013", "如：CCTV 4K 超高清"), text: $newChannelName)
                     .font(.system(size: 13))
                     .donbyFlatTextField(isLight: appState.isLightMode)
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                Text("频道分组")
+                Text(L10n.t("iptv.label.014", "频道分组"))
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                 DonbySegmentedControl(
-                    options: ["4K UHD", "影视频道", "新闻资讯", "自定义"],
+                    options: ["4K UHD", L10n.t("iptv.text.017", "影视频道"), L10n.t("iptv.text.016", "新闻资讯"), L10n.t("iptv.text.015", "自定义")],
                     selection: $newChannelGroup,
                     isLightMode: appState.isLightMode,
                     accentColor: appState.accentColor,
@@ -381,7 +381,7 @@ public struct IPTVModuleView: View {
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                Text("流媒体 m3u8 / 直播地址")
+                Text(L10n.t("iptv.label.018", "流媒体 m3u8 / 直播地址"))
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                 TextField("https://example.com/live/master.m3u8", text: $newChannelURL)
@@ -394,7 +394,7 @@ public struct IPTVModuleView: View {
                 Button {
                     showAddChannelSheet = false
                 } label: {
-                    Text("取消")
+                    Text(L10n.t("common.cancel", "取消"))
                         .font(.system(size: 12.5, weight: .medium))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                         .padding(.horizontal, 16)
@@ -409,13 +409,13 @@ public struct IPTVModuleView: View {
                     let name = newChannelName.trimmingCharacters(in: .whitespacesAndNewlines)
                     let url = newChannelURL.trimmingCharacters(in: .whitespacesAndNewlines)
                     guard !name.isEmpty && !url.isEmpty else {
-                        appState.showToast("请填写完整的频道名称和地址", icon: "exclamationmark.triangle", isError: true)
+                        appState.showToast(L10n.t("iptv.toast.019", "请填写完整的频道名称和地址"), icon: "exclamationmark.triangle", isError: true)
                         return
                     }
                     appState.addIPTVChannel(name: name, group: newChannelGroup, urlString: url)
                     showAddChannelSheet = false
                 } label: {
-                    Text("保存频道")
+                    Text(L10n.t("iptv.label.020", "保存频道"))
                         .font(.system(size: 12.5, weight: .semibold))
                         .foregroundStyle(appState.accentTextColor)
                         .padding(.horizontal, 18)
@@ -441,13 +441,13 @@ public struct IPTVModuleView: View {
 
     private var importM3USheetContent: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text("导入 M3U 播放列表 / 订阅")
+            Text(L10n.t("iptv.label.021", "导入 M3U 播放列表 / 订阅"))
                 .font(.system(size: 16, weight: .bold))
                 .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
 
             Button {
                 let panel = NSOpenPanel()
-                panel.title = "选择 M3U 文件"
+                panel.title = L10n.t("iptv.text.022", "选择 M3U 文件")
                 panel.allowedContentTypes = [
                     UTType(filenameExtension: "m3u") ?? .text,
                     UTType(filenameExtension: "m3u8") ?? .text,
@@ -462,7 +462,7 @@ public struct IPTVModuleView: View {
                 HStack(spacing: 8) {
                     Image(systemName: "folder")
                         .font(.system(size: 14))
-                    Text("从本地 .m3u / .m3u8 文件导入...")
+                    Text(L10n.t("iptv.label.023", "从本地 .m3u / .m3u8 文件导入..."))
                         .font(.system(size: 12.5, weight: .semibold))
                     Spacer()
                     Image(systemName: "chevron.right")
@@ -501,7 +501,7 @@ public struct IPTVModuleView: View {
                 Button {
                     showImportM3USheet = false
                 } label: {
-                    Text("取消")
+                    Text(L10n.t("common.cancel", "取消"))
                         .font(.system(size: 12.5, weight: .medium))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                         .padding(.horizontal, 16)
@@ -515,13 +515,13 @@ public struct IPTVModuleView: View {
                 Button {
                     let content = m3uTextInput.trimmingCharacters(in: .whitespacesAndNewlines)
                     guard !content.isEmpty else {
-                        appState.showToast("请输入 M3U 文本", icon: "exclamationmark.triangle", isError: true)
+                        appState.showToast(L10n.t("iptv.toast.025", "请输入 M3U 文本"), icon: "exclamationmark.triangle", isError: true)
                         return
                     }
                     importM3UAsync(fromFileURL: nil, rawText: content, replaceExisting: replaceExistingOnImport)
                     showImportM3USheet = false
                 } label: {
-                    Text("解析并导入")
+                    Text(L10n.t("iptv.label.026", "解析并导入"))
                         .font(.system(size: 12.5, weight: .semibold))
                         .foregroundStyle(appState.accentTextColor)
                         .padding(.horizontal, 18)
@@ -594,7 +594,7 @@ public struct IPTVModuleView: View {
 
             guard !Task.isCancelled else { return }
             guard let parsedPayload else {
-                appState.showToast("无法读取 M3U 文件内容", icon: "exclamationmark.triangle", isError: true)
+                appState.showToast(L10n.t("iptv.toast.027", "无法读取 M3U 文件内容"), icon: "exclamationmark.triangle", isError: true)
                 return
             }
             let parsedChannels = parsedPayload.channels
@@ -614,14 +614,14 @@ public struct IPTVModuleView: View {
                     appState.iptvChannels = parsedChannels
                     appState.showToast("已同步 \(parsedChannels.count) 个 IPTV 频道", icon: "sparkles.tv")
                 } else {
-                    appState.showToast("未检测到有效 M3U 频道，未覆盖现有列表", icon: "exclamationmark.triangle", isError: true)
+                    appState.showToast(L10n.t("iptv.toast.029", "未检测到有效 M3U 频道，请检查文件格式"), icon: "exclamationmark.triangle", isError: true)
                 }
             } else {
                 let currentURLs = Set(appState.iptvChannels.map(\.urlString))
                 let uniqueNewChannels = parsedChannels.filter { !currentURLs.contains($0.urlString) }
                 if !uniqueNewChannels.isEmpty {
                     appState.iptvChannels.append(contentsOf: uniqueNewChannels)
-                    appState.showToast("成功导入 \(uniqueNewChannels.count) 个 IPTV 频道", icon: "sparkles.tv")
+                    appState.showToast(L10n.f("iptv.toast.028", "成功导入 %@ 个 IPTV 频道", "\(uniqueNewChannels.count)"), icon: "sparkles.tv")
                 } else {
                     appState.showToast("未检测到新增频道", icon: "exclamationmark.triangle", isError: true)
                 }
@@ -646,7 +646,7 @@ public struct IPTVModuleView: View {
         var newChannels: [IPTVChannelItem] = []
         var epgURL: String? = nil
         var currentName: String? = nil
-        var currentGroup = "导入频道"
+        var currentGroup = L10n.t("iptv.text.030", "导入频道")
         var currentTvgId: String? = nil
         var currentLogo: String? = nil
 
@@ -672,7 +672,7 @@ public struct IPTVModuleView: View {
                     if !nameSub.isEmpty { currentName = nameSub }
                 }
             } else if !line.hasPrefix("#") {
-                let name = currentName ?? "未知频道 \(newChannels.count + 1)"
+                let name = currentName ?? L10n.f("iptv.text.031", "未知频道 %@", "\(newChannels.count + 1)")
                 if seenURLs.insert(line).inserted {
                     newChannels.append(IPTVChannelItem(
                         name: name,

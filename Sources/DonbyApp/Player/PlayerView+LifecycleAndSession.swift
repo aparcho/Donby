@@ -239,12 +239,12 @@ extension PlayerView {
             if pref.mode == .automatic && !didAutoSkipIntroForCurrentItem && currentItemStartPositionSeconds < introEnd {
                 didAutoSkipIntroForCurrentItem = true
                 seekTo(introEnd)
-                appState.showToast("已自动跳过片头 (\(formatTime(introEnd)))", icon: "forward.fill")
+                appState.showToast(L10n.f("player.toast.intro_skipped", "已自动跳过片头 (%@)", String(describing: formatTime(introEnd))), icon: "forward.fill")
                 skipBannerLabel = nil
                 return
             }
-            if skipBannerIsOutro || skipBannerLabel != "跳过片头" {
-                skipBannerLabel = "跳过片头"
+            if skipBannerIsOutro || skipBannerLabel != L10n.t("player.skip.intro", "跳过片头") {
+                skipBannerLabel = L10n.t("player.skip.intro", "跳过片头")
                 skipBannerTargetSec = introEnd
                 skipBannerIsOutro = false
             }
@@ -257,14 +257,14 @@ extension PlayerView {
                 if let idx = session.episodesQueue.firstIndex(where: { $0.id == currentItem.id }),
                    session.episodesQueue.indices.contains(idx + 1) {
                     let nextEp = session.episodesQueue[idx + 1]
-                    appState.showToast("片尾自动连播下一集: \(nextEp.name)", icon: "forward.end.fill")
+                    appState.showToast(L10n.f("player.toast.outro_autoplay_next", "片尾自动连播下一集: %@", String(describing: nextEp.name)), icon: "forward.end.fill")
                     switchToEpisode(nextEp)
                 }
                 skipBannerLabel = nil
                 return
             }
-            if !skipBannerIsOutro || skipBannerLabel != "跳过片尾 · 下一集" {
-                skipBannerLabel = "跳过片尾 · 下一集"
+            if !skipBannerIsOutro || skipBannerLabel != L10n.t("player.skip.outro_next", "跳过片尾 · 下一集") {
+                skipBannerLabel = L10n.t("player.skip.outro_next", "跳过片尾 · 下一集")
                 skipBannerTargetSec = dur
                 skipBannerIsOutro = true
             }
@@ -298,14 +298,14 @@ extension PlayerView {
         let redacted = PlaybackDiagnosticsRedactor.redact(lines.joined(separator: "\n"))
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(redacted, forType: .string)
-        appState.showToast("已复制脱敏诊断报告到剪贴板", icon: "checkmark.shield.fill")
+        appState.showToast(L10n.t("player.toast.diagnostics_copied", "已复制脱敏诊断报告到剪贴板"), icon: "checkmark.shield.fill")
     }
 
     func playAdjacentEpisode(offset: Int) {
         guard let idx = session.episodesQueue.firstIndex(where: { $0.id == currentItem.id }) else { return }
         let targetIdx = idx + offset
         guard session.episodesQueue.indices.contains(targetIdx) else {
-            appState.showToast(offset > 0 ? "已经是最后一集" : "已经是第一集", icon: "info.circle")
+            appState.showToast(offset > 0 ? L10n.t("player.toast.already_last_episode", "已经是最后一集") : L10n.t("player.toast.already_first_episode", "已经是第一集"), icon: "info.circle")
             return
         }
         switchToEpisode(session.episodesQueue[targetIdx])
@@ -415,14 +415,15 @@ extension PlayerView {
             } catch {
                 guard !Task.isCancelled else { return }
                 episodeSwitchTask = nil
-                appState.showToast("切换剧集失败: \(error.localizedDescription)", icon: "exclamationmark.triangle.fill", isError: true)
+                syncDisplaySleepInhibition()
+                appState.showToast(L10n.f("player.toast.switch_episode_failed", "切换剧集失败: %@", error.localizedDescription), icon: "exclamationmark.triangle.fill", isError: true)
             }
         }
     }
 
     func captureCurrentFrameScreenshot() {
         guard let input = DKMetalLayerView.activeInstance?.currentFrameSnapshotInput() else {
-            appState.showToast("当前画面尚未就绪，无法截图", icon: "camera", isError: true)
+            appState.showToast(L10n.t("player.screenshot.not_ready", "当前画面尚未就绪，无法截图"), icon: "camera", isError: true)
             return
         }
         let rawTitle = topBarTitleString
@@ -441,7 +442,7 @@ extension PlayerView {
                 maxDimension: 3840
             ) else {
                 await MainActor.run {
-                    appState.showToast("截图渲染失败", icon: "camera", isError: true)
+                    appState.showToast(L10n.t("player.screenshot.render_failed", "截图渲染失败"), icon: "camera", isError: true)
                 }
                 return
             }
@@ -449,7 +450,7 @@ extension PlayerView {
             let rep = NSBitmapImageRep(cgImage: cgImg)
             guard let pngData = rep.representation(using: .png, properties: [:]) else {
                 await MainActor.run {
-                    appState.showToast("截图编码失败", icon: "camera", isError: true)
+                    appState.showToast(L10n.t("player.screenshot.encode_failed", "截图编码失败"), icon: "camera", isError: true)
                 }
                 return
             }
@@ -468,9 +469,9 @@ extension PlayerView {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.writeObjects([nsImage])
                 if saved {
-                    appState.showToast("已截图并保存到图片/Donby（已复制）", icon: "camera.fill")
+                    appState.showToast(L10n.t("player.screenshot.saved_and_copied", "已截图并保存到图片/Donby（已复制）"), icon: "camera.fill")
                 } else {
-                    appState.showToast("已截图并复制到剪贴板", icon: "camera.fill")
+                    appState.showToast(L10n.t("player.screenshot.copied", "已截图并复制到剪贴板"), icon: "camera.fill")
                 }
             }
         }
@@ -479,6 +480,7 @@ extension PlayerView {
     func toggleFullScreen() { (autoHideBox.hostWindow ?? NSApp.keyWindow)?.toggleFullScreen(nil) }
 
     func exitPlayer() {
+        syncDisplaySleepInhibition(forceDisable: true)
         PlayerWindowController.shared.onWindowCloseRequested = nil
         autoHideBox.autoHideTask?.cancel()
         autoHideBox.lineReloadTask?.cancel()
@@ -547,6 +549,7 @@ extension PlayerView {
                 guard let handle = playerHandle else { return autoHideBox.liveCurrentTime }
                 dk_player_pause(handle)
                 isPlaying = false
+                syncDisplaySleepInhibition()
                 let exactPos = dk_player_get_position(handle)
                 autoHideBox.liveCurrentTime = exactPos
                 telemetryBox.updateCurrentTime(exactPos, force: true, syncLegacy: activeDrawer == .mediaInfo)
@@ -559,12 +562,14 @@ extension PlayerView {
                     isWaitingForSeekOrBuffer = false
                     dk_player_play(handle)
                     isPlaying = true
+                    syncDisplaySleepInhibition()
                 }
             },
             pause: {
                 if let handle = playerHandle {
                     dk_player_pause(handle)
                     isPlaying = false
+                    syncDisplaySleepInhibition()
                 }
             },
             seekAccurate: { sec in

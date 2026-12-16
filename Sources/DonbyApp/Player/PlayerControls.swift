@@ -7,9 +7,50 @@ import DonbyKernelC
 public enum PlayerDrawerTab: String, CaseIterable, Identifiable {
     case playlist = "播放列表"
     case tracks = "音轨与字幕"
+    case danmaku = "弹幕"
     case mediaInfo = "流媒体信息"
     case watchParty = "同看房间"
     public var id: String { rawValue }
+
+    var displayTitle: String {
+        switch self {
+        case .playlist: return L10n.t("player.drawer.tab.playlist", "播放列表")
+        case .tracks: return L10n.t("player.drawer.tab.tracks", "音轨与字幕")
+        case .danmaku: return L10n.t("player.drawer.tab.danmaku", "弹幕")
+        case .mediaInfo: return L10n.t("player.drawer.tab.media_info", "流媒体信息")
+        case .watchParty: return L10n.t("player.drawer.tab.watch_party", "同看房间")
+        }
+    }
+
+    var shortTitle: String {
+        switch self {
+        case .playlist: return L10n.t("player.drawer.tab.playlist.short", "列表")
+        case .tracks: return L10n.t("player.drawer.tab.tracks.short", "轨道")
+        case .danmaku: return L10n.t("player.drawer.tab.danmaku.short", "弹幕")
+        case .mediaInfo: return L10n.t("player.drawer.tab.media_info.short", "信息")
+        case .watchParty: return L10n.t("player.drawer.tab.watch_party.short", "同看")
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .playlist: return "list.bullet"
+        case .tracks: return "slider.horizontal.3"
+        case .danmaku: return "text.bubble"
+        case .mediaInfo: return "info.circle"
+        case .watchParty: return "person.2"
+        }
+    }
+
+    var activeSystemImage: String {
+        switch self {
+        case .playlist: return "list.bullet"
+        case .tracks: return "slider.horizontal.3"
+        case .danmaku: return "text.bubble.fill"
+        case .mediaInfo: return "info.circle.fill"
+        case .watchParty: return "person.2.fill"
+        }
+    }
 }
 
 enum PlayerSubtitleSelection: Equatable {
@@ -184,6 +225,7 @@ final class PlayerAutoHideBox {
     var lastObservedPosUptime: TimeInterval = 0
     var lastRecordedPosition: Double = -10
     var healthPolicy = PlaybackHealthPolicy()
+    let sleepInhibitor = PlaybackSleepInhibitor()
     var isHoveringTopBar: Bool = false
     var isHoveringBottomBar: Bool = false
     var isHoveringSideBar: Bool = false
@@ -204,27 +246,6 @@ final class PlayerAutoHideBox {
     var startupRouteFailureSummaries: [String] = []
     var didSendTraktStopForCurrentItem: Bool = false
     weak var hostWindow: NSWindow? = nil
-    var displaySleepActivity: NSObjectProtocol? = nil
-
-    func setPreventDisplaySleep(_ prevent: Bool) {
-        if prevent {
-            if displaySleepActivity == nil {
-                displaySleepActivity = ProcessInfo.processInfo.beginActivity(
-                    options: [.idleDisplaySleepDisabled, .userInitiated],
-                    reason: "Donby Video Playback"
-                )
-            }
-        } else if let token = displaySleepActivity {
-            ProcessInfo.processInfo.endActivity(token)
-            displaySleepActivity = nil
-        }
-    }
-
-    deinit {
-        if let token = displaySleepActivity {
-            ProcessInfo.processInfo.endActivity(token)
-        }
-    }
 }
 
 struct PlayerHostWindowFinder: NSViewRepresentable {
@@ -348,6 +369,7 @@ struct PlayerTimelineScrubberView: View {
     let bufferedAheadSeconds: Double
     let duration: Double
     let accentColor: Color
+    let previewEngine: PlayerTimelinePreviewEngine
     @Binding var isScrubbing: Bool
     @Binding var scrubTime: Double
     let formatTime: (Double) -> String
@@ -379,28 +401,33 @@ struct PlayerTimelineScrubberView: View {
             let knobCenter = knobRadius + playedRatio * travelWidth
             let knobOffset = knobCenter - knobRadius
             let playedTrackWidth = min(width, max(trackHeight, knobCenter))
-            let bufferedTrackWidth = min(width, max(playedTrackWidth, knobRadius + bufferedRatio * travelWidth))
+            let rawBufferedWidth = bufferedRatio >= 0.999 ? width : min(width, knobRadius + bufferedRatio * travelWidth)
+            let bufferedTrackWidth = max(playedTrackWidth, rawBufferedWidth)
 
             ZStack(alignment: .leading) {
-                // 1. Unbuffered dark background track
-                Capsule()
-                    .fill(Color.white.opacity(0.18))
-                    .frame(width: width, height: trackHeight)
+                ZStack(alignment: .leading) {
+                    // 1. Unbuffered dark background track
+                    Rectangle()
+                        .fill(Color.white.opacity(0.18))
+                        .frame(width: width, height: trackHeight)
 
-                // 2. Cached / Buffered progress indicator ahead of playhead (matching Image #1)
-                if bufferedTrackWidth > trackHeight {
-                    Capsule()
-                        .fill(Color(white: 0.48))
-                        .frame(width: bufferedTrackWidth, height: trackHeight)
-                        .animation(.easeOut(duration: 0.20), value: bufferedRatio)
-                }
+                    // 2. Cached / Buffered progress indicator ahead of playhead
+                    if bufferedTrackWidth > playedTrackWidth {
+                        Rectangle()
+                            .fill(Color.white.opacity(0.45))
+                            .frame(width: bufferedTrackWidth, height: trackHeight)
+                            .animation(.easeOut(duration: 0.20), value: bufferedRatio)
+                    }
 
-                // 3. Played progress segment (solid white)
-                if playedTrackWidth > 0 {
-                    Capsule()
-                        .fill(Color.white)
-                        .frame(width: playedTrackWidth, height: trackHeight)
+                    // 3. Played progress segment (solid white)
+                    if playedTrackWidth > 0 {
+                        Rectangle()
+                            .fill(Color.white)
+                            .frame(width: playedTrackWidth, height: trackHeight)
+                    }
                 }
+                .frame(width: width, height: trackHeight)
+                .clipShape(Capsule())
 
                 // 4. Circular playhead thumb (solid white circle with shadow)
                 Circle()
@@ -413,18 +440,13 @@ struct PlayerTimelineScrubberView: View {
             .overlay(alignment: .topLeading) {
                 if let previewTime = isScrubbing ? scrubTime : hoverTime {
                     let previewX = isScrubbing ? knobCenter : hoverX
-                    Text(formatTime(previewTime))
-                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
-                        .background(
-                            Capsule()
-                                .fill(Color(red: 0.06, green: 0.065, blue: 0.08).opacity(0.92))
-                                .overlay(Capsule().strokeBorder(Color.white.opacity(0.20), lineWidth: 0.6))
-                        )
-                        .position(x: min(max(26, previewX), max(26, width - 26)), y: -14)
-                        .allowsHitTesting(false)
+                    PlayerScrubberPreviewOverlayView(
+                        previewEngine: previewEngine,
+                        previewTime: previewTime,
+                        previewX: previewX,
+                        scrubberWidth: width,
+                        formatTime: formatTime
+                    )
                 }
             }
             .contentShape(Rectangle())
@@ -434,14 +456,23 @@ struct PlayerTimelineScrubberView: View {
                     if !isHovered {
                         withAnimation(.easeOut(duration: 0.14)) { isHovered = true }
                     }
-                    let ratio = travelWidth > 0 ? max(0.0, min(1.0, Double((loc.x - knobRadius) / travelWidth))) : 0.0
-                    hoverX = loc.x
-                    hoverTime = ratio * safeDuration
+                    if hoverTime == nil || abs(loc.x - hoverX) >= 1.5 {
+                        let ratio = travelWidth > 0 ? max(0.0, min(1.0, Double((loc.x - knobRadius) / travelWidth))) : 0.0
+                        let target = ratio * safeDuration
+                        hoverX = loc.x
+                        hoverTime = target
+                        if !isScrubbing {
+                            previewEngine.requestPreview(at: target, duration: safeDuration)
+                        }
+                    }
                 case .ended:
                     if isHovered {
                         withAnimation(.easeOut(duration: 0.14)) { isHovered = false }
                     }
                     hoverTime = nil
+                    if !isScrubbing {
+                        previewEngine.clearHoverPreview()
+                    }
                 }
             }
             .gesture(
@@ -452,7 +483,9 @@ struct PlayerTimelineScrubberView: View {
                             onScrubbingChanged(true)
                         }
                         let ratio = travelWidth > 0 ? max(0.0, min(1.0, Double((value.location.x - knobRadius) / travelWidth))) : 0.0
-                        scrubTime = ratio * safeDuration
+                        let target = ratio * safeDuration
+                        scrubTime = target
+                        previewEngine.requestPreview(at: target, duration: safeDuration)
                     }
                     .onEnded { value in
                         let ratio = travelWidth > 0 ? max(0.0, min(1.0, Double((value.location.x - knobRadius) / travelWidth))) : 0.0
@@ -460,11 +493,16 @@ struct PlayerTimelineScrubberView: View {
                         scrubTime = target
                         isScrubbing = false
                         onScrubbingChanged(false)
+                        // Cancel in-flight preview Range fetches so they never compete with the seek target for H2 lanes.
+                        previewEngine.clearHoverPreview()
                         onCommitSeek(target)
                     }
             )
         }
         .frame(height: 20)
+        .onDisappear {
+            previewEngine.clearHoverPreview()
+        }
     }
 }
 
@@ -505,9 +543,16 @@ final class OpeningPlayerBox: @unchecked Sendable {
 }
 
 enum TracksDrawerSection: String, CaseIterable, Identifiable {
-    case tracks = "轨道"
+    case tracks = "选择轨道"
     case style = "样式与对齐"
     var id: String { rawValue }
+
+    var displayTitle: String {
+        switch self {
+        case .tracks: return L10n.t("player.tracks.section.tracks", "选择轨道")
+        case .style: return L10n.t("player.tracks.section.style", "样式与对齐")
+        }
+    }
 }
 
 struct SubtitleAlignUndoState {

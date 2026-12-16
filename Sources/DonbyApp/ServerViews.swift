@@ -47,14 +47,14 @@ public struct ServerListView: View {
                     .padding(.leading, appState.collapsedSidebarLeadingPadding)
                 }
 
-                Text("服务器")
+                Text(L10n.t("server.label.001", "服务器"))
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
 
                 Spacer()
 
                 ToolbarVectorButton(
-                    tooltip: "刷新服务器",
+                    tooltip: L10n.t("server.text.002", "刷新服务器"),
                     action: {
                         guard !isRefreshingAllServers else { return }
                         Task {
@@ -69,7 +69,7 @@ public struct ServerListView: View {
                                     }
                                 }
                             }
-                            appState.showToast("已刷新服务器状态", icon: "checkmark.circle.fill")
+                            appState.showToast(L10n.t("server.toast.003", "已刷新服务器状态"), icon: "checkmark.circle.fill")
                         }
                     }
                 ) { hovered in
@@ -82,7 +82,7 @@ public struct ServerListView: View {
                 }
 
                 ToolbarVectorButton(
-                    tooltip: "添加服务",
+                    tooltip: L10n.t("server.text.004", "添加服务"),
                     action: {
                         appState.presentServerEditor()
                     }
@@ -92,12 +92,12 @@ public struct ServerListView: View {
                 }
 
                 ToolbarVectorButton(
-                    tooltip: appState.hideEncryptedServers ? "显示加密服务器" : "隐藏加密服务器",
+                    tooltip: appState.hideEncryptedServers ? L10n.t("server.text.006", "显示加密服务器") : L10n.t("server.text.005", "隐藏加密服务器"),
                     isActive: appState.hideEncryptedServers,
                     action: {
                         appState.hideEncryptedServers.toggle()
                         appState.showToast(
-                            appState.hideEncryptedServers ? "已隐藏加密的文件或服务器" : "已显示加密的文件或服务器",
+                            appState.hideEncryptedServers ? L10n.t("server.text.008", "已隐藏加密的文件或服务器") : L10n.t("server.text.007", "已显示加密的文件或服务器"),
                             icon: appState.hideEncryptedServers ? "lock.slash.fill" : "lock.open.fill"
                         )
                     }
@@ -109,7 +109,7 @@ public struct ServerListView: View {
                 }
 
                 ToolbarVectorButton(
-                    tooltip: "卡片显示选项",
+                    tooltip: L10n.t("server.text.009", "卡片显示选项"),
                     isActive: showDisplayOptionsPopover,
                     action: { showDisplayOptionsPopover.toggle() }
                 ) { hovered in
@@ -118,15 +118,15 @@ public struct ServerListView: View {
                 }
                 .popover(isPresented: $showDisplayOptionsPopover, arrowEdge: .bottom) {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("卡片显示项")
+                        Text(L10n.t("server.label.010", "卡片显示项"))
                             .font(.system(size: 11.5, weight: .semibold))
                             .foregroundStyle(.secondary)
-                        Toggle("显示连接状态", isOn: $appState.displayConnectionStatus)
-                        Toggle("显示媒体统计", isOn: $appState.displayMediaStatistics)
-                        Toggle("显示服务器图标", isOn: $appState.displayServerIcon)
-                        Toggle("显示观看时间", isOn: $appState.displayWatchTime)
-                        Toggle("显示搜索框", isOn: $appState.displaySearchBox)
-                        Toggle("卡片光晕质感", isOn: $appState.displayAeroGlass)
+                        Toggle(L10n.t("server.toggle.011", "显示连接状态"), isOn: $appState.displayConnectionStatus)
+                        Toggle(L10n.t("server.toggle.012", "显示媒体统计"), isOn: $appState.displayMediaStatistics)
+                        Toggle(L10n.t("server.toggle.013", "显示服务器图标"), isOn: $appState.displayServerIcon)
+                        Toggle(L10n.t("server.toggle.014", "显示观看时间"), isOn: $appState.displayWatchTime)
+                        Toggle(L10n.t("server.toggle.015", "显示搜索框"), isOn: $appState.displaySearchBox)
+                        Toggle(L10n.t("server.toggle.016", "卡片光晕质感"), isOn: $appState.displayAeroGlass)
                     }
                     .toggleStyle(
                         DonbyCheckboxToggleStyle(
@@ -142,7 +142,7 @@ public struct ServerListView: View {
                 }
 
                 if appState.displaySearchBox {
-                    DonbySearchPillField(placeholder: "搜索服务器", text: $searchText, width: 210)
+                    DonbySearchPillField(placeholder: L10n.t("server.placeholder.017", "搜索服务器"), text: $searchText, width: 210)
                 }
             }
             .padding(.horizontal, 24)
@@ -182,7 +182,7 @@ private struct AddServerDashedCard: View {
                 Image(systemName: "plus")
                     .font(.system(size: 18, weight: .medium))
                     .foregroundStyle(isHovered ? DonbyGlassPalette.primaryText(isLight: appState.isLightMode) : DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
-                Text("添加服务")
+                Text(L10n.t("server.text.004", "添加服务"))
                     .font(.system(size: 12.5, weight: .medium))
                     .foregroundStyle(isHovered ? DonbyGlassPalette.primaryText(isLight: appState.isLightMode) : DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
             }
@@ -265,7 +265,7 @@ public struct ServerCardView: View {
                                     .lineLimit(1)
 
                                 if isUnconfigured {
-                                    Text("待配置")
+                                    Text(L10n.t("server.label.018", "待配置"))
                                         .font(.system(size: 10, weight: .medium))
                                         .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                                         .padding(.horizontal, 6)
@@ -302,7 +302,7 @@ public struct ServerCardView: View {
                                     .font(.system(size: 10.5, weight: .semibold))
                                     .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode).opacity(0.75))
                                     .padding(.top, 2)
-                                    .help("已置顶")
+                                    .help(L10n.t("server.help.019", "已置顶"))
                             }
 
                             if appState.displayServerIcon {
@@ -347,7 +347,7 @@ public struct ServerCardView: View {
                             HStack(spacing: 5) {
                                 Image(systemName: "person.badge.key")
                                     .font(.system(size: 11, weight: .medium))
-                                Text("点击登录")
+                                Text(L10n.t("server.label.020", "点击登录"))
                                     .font(.system(size: 12, weight: .medium))
                             }
                             .foregroundStyle(appState.accentColor)
@@ -391,33 +391,33 @@ public struct ServerContextMenuItems: View {
     public let server: EmbyServerConfig
 
     public var body: some View {
-        Button { appState.openServer(server) } label: { Label("打开媒体库", systemImage: "play.tv") }
+        Button { appState.openServer(server) } label: { Label(L10n.t("server.label.021", "打开媒体库"), systemImage: "play.tv") }
         Button { appState.linePickerServer = server } label: {
             let extActive = appState.isUsingUHDExtension(for: server)
-            Label(extActive ? "线路与测速" : "切换线路", systemImage: extActive ? "speedometer" : "bolt.horizontal.icloud")
+            Label(extActive ? L10n.t("server.text.023", "线路与测速") : L10n.t("server.text.022", "切换线路"), systemImage: extActive ? "speedometer" : "bolt.horizontal.icloud")
         }
         if let plugin = extCenter.plugin {
             plugin.makeServerContextMenuExtraItems(server: server)
         }
-        Button { Task { await appState.syncExtDomains(for: server.id, showFeedback: true) } } label: { Label("同步云端线路", systemImage: "arrow.clockwise.icloud") }
-        Button { appState.setDefaultHomeServer(server) } label: { Label(server.isDefaultHome ? "取消默认首页" : "设为默认首页", systemImage: "house") }
+        Button { Task { await appState.syncExtDomains(for: server.id, showFeedback: true) } } label: { Label(L10n.t("server.label.024", "同步云端线路"), systemImage: "arrow.clockwise.icloud") }
+        Button { appState.setDefaultHomeServer(server) } label: { Label(server.isDefaultHome ? L10n.t("server.text.026", "取消默认首页") : L10n.t("server.text.025", "设为默认首页"), systemImage: "house") }
         Button { appState.toggleServerPin(server) } label: {
-            Label(server.isPinned ? "取消置顶" : "置顶", systemImage: server.isPinned ? "pin.slash" : "pin")
+            Label(server.isPinned ? L10n.t("server.text.028", "取消置顶") : L10n.t("server.text.027", "置顶"), systemImage: server.isPinned ? "pin.slash" : "pin")
         }
         Divider()
         Button {
             appState.presentServerEditor(for: server)
-        } label: { Label("修改配置", systemImage: "square.and.pencil") }
+        } label: { Label(L10n.t("server.label.029", "修改配置"), systemImage: "square.and.pencil") }
         Button {
             var updated = server
             updated.iconURL = (server.iconURL == "uhd") ? "emby" : "uhd"
             appState.updateServerInList(updated)
-            appState.showToast("已切换图标", icon: "photo")
-        } label: { Label("切换图标", systemImage: "photo") }
+            appState.showToast(L10n.t("server.toast.030", "已切换图标"), icon: "photo")
+        } label: { Label(L10n.t("server.label.031", "切换图标"), systemImage: "photo") }
         if let plugin = extCenter.plugin {
             plugin.makeServerLogoutMenuItem(server: server)
         }
-        Button(role: .destructive) { appState.deleteServer(server) } label: { Label("删除", systemImage: "trash") }
+        Button(role: .destructive) { appState.deleteServer(server) } label: { Label(L10n.t("common.delete", "删除"), systemImage: "trash") }
     }
 }
 
@@ -428,6 +428,8 @@ public struct ServerLinePickSheet: View {
     @ObservedObject private var extCenter = DonbyAppExtensionCenter.shared
     @Environment(\.dismiss) private var dismiss
     public let serverId: UUID
+
+    @State private var isLineURLMasked: Bool = true
 
     private var server: EmbyServerConfig? { appState.servers.first(where: { $0.id == serverId }) }
 
@@ -451,10 +453,10 @@ public struct ServerLinePickSheet: View {
                     ServerIconView(server: server, size: 34)
 
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("切换线路")
+                        Text(L10n.t("server.text.022", "切换线路"))
                             .font(.system(size: 16, weight: .bold))
                             .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
-                        Text("\(server.name) · 当前：\(server.activeLineName)")
+                        Text(L10n.f("server.label.032", "%1$@ · 当前：%2$@", "\(server.name)", "\(server.activeLineName)"))
                             .font(.system(size: 11.5))
                             .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
                             .lineLimit(1)
@@ -462,7 +464,9 @@ public struct ServerLinePickSheet: View {
 
                     Spacer()
 
-                    ToolbarVectorButton(tooltip: "关闭", action: { dismiss() }) { hovered in
+                    ServerLineMaskToggleButton(isMasked: $isLineURLMasked)
+
+                    ToolbarVectorButton(tooltip: L10n.t("common.close", "关闭"), action: { dismiss() }) { hovered in
                         let iconCol = appState.isLightMode ? (hovered ? Color.black : Color(white: 0.35)) : (hovered ? .white : Color(white: 0.72))
                         Image(systemName: "xmark")
                             .font(.system(size: 12, weight: .bold))
@@ -493,11 +497,12 @@ public struct ServerLinePickSheet: View {
         ScrollView {
             VStack(spacing: 8) {
                 ServerLineOptionRow(
-                    title: "默认主线路",
-                    url: ServerLineInfo(name: "默认主线路", url: server.mainLineURL).cleanDisplayHost,
+                    title: L10n.t("server.title.033", "默认主线路"),
+                    url: ServerLineInfo(name: L10n.t("server.title.033", "默认主线路"), url: server.mainLineURL).cleanDisplayHost,
                     lastSpeedMbps: nil,
                     isSelected: server.selectedLineId == nil,
                     isTesting: false,
+                    isURLMasked: isLineURLMasked,
                     onRunSpeedTest: nil
                 ) {
                     appState.switchLineImmediate(to: nil, for: server.id)
@@ -511,6 +516,7 @@ public struct ServerLinePickSheet: View {
                         lastSpeedMbps: line.lastSpeedMbps,
                         isSelected: server.selectedLineId == line.id,
                         isTesting: false,
+                        isURLMasked: isLineURLMasked,
                         onRunSpeedTest: nil
                     ) {
                         appState.switchLineImmediate(to: line.id, for: server.id)
@@ -535,7 +541,7 @@ public struct ServerLinePickSheet: View {
                         color: appState.isLightMode ? Color(red: 0.12, green: 0.12, blue: 0.14) : Color(white: 0.90),
                         isSpinning: appState.isSyncingDomains
                     )
-                    Text("同步线路")
+                    Text(L10n.t("server.label.034", "同步线路"))
                         .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                 }
                 .font(.system(size: 12, weight: .semibold))
@@ -551,7 +557,7 @@ public struct ServerLinePickSheet: View {
             Button {
                 dismiss()
             } label: {
-                Text("完成")
+                Text(L10n.t("common.done", "完成"))
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(appState.accentTextColor)
                     .padding(.horizontal, 18)
@@ -565,6 +571,29 @@ public struct ServerLinePickSheet: View {
     }
 }
 
+struct ServerLineMaskToggleButton: View {
+    @EnvironmentObject private var appState: AppState
+    @Binding var isMasked: Bool
+
+    var body: some View {
+        ToolbarVectorButton(
+            tooltip: isMasked ? L10n.t("server.text.036", "显示线路地址") : L10n.t("server.text.035", "模糊线路地址"),
+            action: {
+                withAnimation(.spring(response: 0.30, dampingFraction: 0.88)) {
+                    isMasked.toggle()
+                }
+            }
+        ) { hovered in
+            let iconCol = appState.isLightMode
+                ? (hovered ? Color.black : Color(white: 0.35))
+                : (hovered ? .white : Color(white: 0.72))
+            Image(systemName: isMasked ? "eye.slash" : "eye")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(iconCol)
+        }
+    }
+}
+
 struct ServerLineOptionRow: View {
     @EnvironmentObject private var appState: AppState
     let title: String
@@ -572,10 +601,18 @@ struct ServerLineOptionRow: View {
     let lastSpeedMbps: Double?
     let isSelected: Bool
     let isTesting: Bool
+    var isURLMasked: Bool = false
     let onRunSpeedTest: (() -> Void)?
     let action: () -> Void
 
     @State private var isHovered: Bool = false
+
+    private var maskedURLPlaceholder: String {
+        guard !url.isEmpty else { return "" }
+        return String(url.map { ch in
+            (ch == "." || ch == ":" || ch == "/") ? ch : "•"
+        })
+    }
 
     private var rowBackground: Color {
         if isSelected {
@@ -627,10 +664,31 @@ struct ServerLineOptionRow: View {
                             .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                             .lineLimit(1)
 
-                        Text(url)
-                            .font(.system(size: 10.5, design: .monospaced))
-                            .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
-                            .lineLimit(1)
+                        ZStack(alignment: .leading) {
+                            Text(url)
+                                .font(.system(size: 10.5, design: .monospaced))
+                                .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
+                                .lineLimit(1)
+                                .blur(radius: isURLMasked ? 6.0 : 0)
+                                .opacity(isURLMasked ? 0 : 1)
+
+                            if !url.isEmpty {
+                                Text(maskedURLPlaceholder)
+                                    .font(.system(size: 10.5, design: .monospaced))
+                                    .foregroundStyle(DonbyGlassPalette.secondaryText(isLight: appState.isLightMode))
+                                    .lineLimit(1)
+                                    .blur(radius: isURLMasked ? 4.2 : 0)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                            .fill(appState.isLightMode ? Color.black.opacity(0.055) : Color.white.opacity(0.085))
+                                            .padding(.horizontal, -4)
+                                            .padding(.vertical, -1)
+                                    )
+                                    .opacity(isURLMasked ? 1 : 0)
+                            }
+                        }
+                        .animation(.spring(response: 0.30, dampingFraction: 0.88), value: isURLMasked)
+                        .accessibilityLabel(isURLMasked ? L10n.t("server.text.037", "已隐藏线路地址") : url)
                     }
 
                     Spacer(minLength: 6)
@@ -662,7 +720,7 @@ struct ServerLineOptionRow: View {
                     .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
-                .help("测速")
+                .help(L10n.t("server.help.038", "测速"))
             }
         }
         .padding(.horizontal, 13)

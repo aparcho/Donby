@@ -49,20 +49,6 @@ private struct UHDSpeedTestSessionDTO: Decodable {
     }
 }
 
-private actor UHDHostWarmCache {
-    static let shared = UHDHostWarmCache()
-    private var lastWarmedAt: [String: Date] = [:]
-
-    func shouldWarm(hostKey: String) -> Bool {
-        let now = Date()
-        if let prev = lastWarmedAt[hostKey], now.timeIntervalSince(prev) < 120 {
-            return false
-        }
-        lastWarmedAt[hostKey] = now
-        return true
-    }
-}
-
 // MARK: - High-Throughput Chunk-Level Speed Test Receiver (Zero Byte-by-Byte Bottleneck)
 
 private final class UHDSpeedTestStreamRunner: NSObject, URLSessionDataDelegate, @unchecked Sendable {
@@ -145,10 +131,10 @@ private final class UHDSpeedTestStreamRunner: NSObject, URLSessionDataDelegate, 
                 err = EmbyClientError.unauthorized
             } else if http.statusCode == 429 {
                 let retryAfter = http.value(forHTTPHeaderField: "Retry-After")?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                let msg = !retryAfter.isEmpty ? "测速请求过于频繁，请 \(retryAfter) 秒后重试" : "测速请求过于频繁，请稍后重试"
+                let msg = !retryAfter.isEmpty ? L10n.f("uhd.speedtest.rateLimitedRetry", "测速请求过于频繁，请 %@ 秒后重试", String(describing: retryAfter)) : L10n.t("uhd.speedtest.rateLimited", "测速请求过于频繁，请稍后重试")
                 err = EmbyClientError.httpStatus(429, msg)
             } else {
-                err = EmbyClientError.httpStatus(http.statusCode, "测速下载被拒绝 (HTTP \(http.statusCode))")
+                err = EmbyClientError.httpStatus(http.statusCode, L10n.f("uhd.speedtest.rejected", "测速下载被拒绝 (HTTP %@)", String(describing: http.statusCode)))
             }
             complete(with: .failure(err))
             completionHandler(.cancel)
@@ -261,7 +247,7 @@ extension UHDStreamClient {
             return list
         }()
         guard !candidates.isEmpty else {
-            throw EmbyClientError.httpStatus(400, "请先配置服务器地址")
+            throw EmbyClientError.httpStatus(400, L10n.t("uhd.error.serverNotConfigured", "请先配置服务器地址"))
         }
 
         var domains: [UHDPlaybackDomainDTO]?
@@ -357,10 +343,15 @@ extension UHDStreamClient {
             token: server.accessToken,
             timeout: 10
         )
-        let dto = try await performRequest(UHDResolveDomainDTO.self, request: req, priority: .playback)
-        let clean = ServerLineInfo.normalizeBaseURL(dto.domain)
-        guard let url = URL(string: clean) else {
-            throw EmbyClientError.invalidServerURL(dto.domain)
+        // In-memory single-flight per (server, domain): concurrent shelf/stage/click resolves share one GET.
+        // Cleared on completion; MEDIA_BASE is never persisted (`no-store`).
+        let url = try await UHDControlPlaneFlights.shared.resolve(key: "\(server.id.uuidString)|\(domainId)") { [self] in
+            let dto = try await self.performRequest(UHDResolveDomainDTO.self, request: req, priority: .playback)
+            let clean = ServerLineInfo.normalizeBaseURL(dto.domain)
+            guard let url = URL(string: clean) else {
+                throw EmbyClientError.invalidServerURL(dto.domain)
+            }
+            return url
         }
         if cacheTTL > 0 {
             await UHDResolvedDomainCache.shared.set(url, serverId: server.id, domainId: domainId, ttlSeconds: cacheTTL)
@@ -417,15 +408,9 @@ extension UHDStreamClient {
         guard let resolvedURL = try? await resolveActivePlaybackOrigin(server: server, forceFresh: true) else {
             return nil
         }
+        // The streaming hub's lane prewarm already HEADs this edge on the stream lanes; the extra HEAD on the
+        // API session only warmed a connection pool playback never uses.
         DonbyNetworkSession.prewarmEdgeOrigin(resolvedURL, laneCount: 4)
-        if let host = resolvedURL.host,
-           await UHDHostWarmCache.shared.shouldWarm(hostKey: host) {
-            var headReq = URLRequest(url: resolvedURL, timeoutInterval: 3.0)
-            headReq.httpMethod = "HEAD"
-            headReq.cachePolicy = .reloadIgnoringLocalCacheData
-            headReq.setValue("Donby/\(appVersion) (macOS; UHDNow Client)", forHTTPHeaderField: "User-Agent")
-            _ = try? await apiSession.data(for: headReq)
-        }
         return resolvedURL
     }
 

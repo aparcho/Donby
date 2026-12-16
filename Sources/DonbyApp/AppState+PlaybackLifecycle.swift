@@ -2,6 +2,7 @@ import Foundation
 import AppKit
 import DonbyCore
 import DonbyNetwork
+import DonbyMetalRenderer
 
 extension AppState {
     public func cancelPendingPlaybackStart() {
@@ -54,12 +55,12 @@ extension AppState {
             resolvedServer = matched
         } else if offlineServerMatch != nil {
             resolvedServer = EmbyServerConfig(
-                name: offlineServerMatch?.serverName ?? "离线播放",
+                name: offlineServerMatch?.serverName ?? L10n.t("app.playback.text.001", "离线播放"),
                 host: "",
                 username: ""
             )
         } else {
-            showToast("请先配置服务器信息", icon: "exclamationmark.triangle.fill", isError: true)
+            showToast(L10n.t("app.playback.toast.002", "请先配置服务器信息"), icon: "exclamationmark.triangle.fill", isError: true)
             return
         }
         var server = resolvedServer
@@ -78,6 +79,8 @@ extension AppState {
 
         playbackStartGeneration &+= 1
         let currentStartGen = playbackStartGeneration
+        // Cached/idempotent: guarantees deep-link opens never compile shaders on the CVDisplayLink thread.
+        Task.detached(priority: .userInitiated) { DKMetalLayerView.prewarmPipelines() }
         pendingPlaybackKey = startKey
         pendingPlaybackTimestamp = nowUptime
         if !server.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -243,7 +246,7 @@ extension AppState {
                 } else if let s = sName, !s.isEmpty {
                     cachedSeriesNames[targetItem.id] = s
                     if let sid = targetItem.seriesId { cachedSeriesNames[sid] = s }
-                    saveCachedSeriesNamesToDisk()
+                    Task { @MainActor [weak self] in self?.saveCachedSeriesNamesToDisk() }
                 }
                 let meta = formattedWatchRecordMetadata(for: targetItem, resolvedSeriesName: sName)
                 recTitle = meta.title
@@ -254,20 +257,6 @@ extension AppState {
                 recSubtitle = meta.subtitle
             }
 
-            recordWatch(
-                title: recTitle,
-                subtitle: recSubtitle,
-                posterKey: nil,
-                posterURL: remotePoster,
-                position: startSec,
-                duration: targetItem.durationSeconds > 0 ? targetItem.durationSeconds : 7200,
-                sourceType: "Emby",
-                embyItemId: targetItem.id,
-                resolutionTag: targetItem.resolutionBadge ?? "4K UHD",
-                mediaType: targetItem.type,
-                seriesId: targetItem.seriesId,
-                serverId: server.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : server.id
-            )
             DonbyLogger.shared.log("媒体流解析成功: \(PlaybackDiagnosticsRedactor.redact(resource.streamURL.absoluteString)) [\(resource.diagnosticSummary)]", level: .info, subsystem: "Playback")
             lastCompletedPlaybackKey = startKey
             lastCompletedPlaybackTimestamp = ProcessInfo.processInfo.systemUptime
@@ -281,10 +270,27 @@ extension AppState {
                 selectedSubtitleIndex: subtitleStreamIndex,
                 subtitleExplicitlyOff: subtitleExplicitlyOff
             )
+            // Non-critical watch-history write deferred until after activePlayback is published.
+            Task { @MainActor [weak self] in
+                self?.recordWatch(
+                    title: recTitle,
+                    subtitle: recSubtitle,
+                    posterKey: nil,
+                    posterURL: remotePoster,
+                    position: startSec,
+                    duration: targetItem.durationSeconds > 0 ? targetItem.durationSeconds : 7200,
+                    sourceType: "Emby",
+                    embyItemId: targetItem.id,
+                    resolutionTag: targetItem.resolutionBadge ?? "4K UHD",
+                    mediaType: targetItem.type,
+                    seriesId: targetItem.seriesId,
+                    serverId: server.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : server.id
+                )
+            }
         } catch {
             guard currentStartGen == playbackStartGeneration else { return }
             DonbyLogger.shared.log("获取播放流失败: \(error.localizedDescription)", level: .error, subsystem: "Playback")
-            showToast("获取播放流失败: \(error.localizedDescription)", icon: "exclamationmark.triangle.fill", isError: true)
+            showToast(L10n.f("app.playback.toast.003", "获取播放流失败: %@", "\(error.localizedDescription)"), icon: "exclamationmark.triangle.fill", isError: true)
         }
     }
 
@@ -309,7 +315,7 @@ extension AppState {
                 resolvedTargetURL = strm.targetURL
                 resolvedHeaders = strm.headers
                 resolvedTargetIsLocal = !strm.isRemote
-                resolvedRouteNote = strm.isRemote ? "STRM 远程直链" : "STRM 本地映射"
+                resolvedRouteNote = strm.isRemote ? L10n.t("app.playback.text.005", "STRM 远程直链") : L10n.t("app.playback.text.004", "STRM 本地映射")
             } catch {
                 DonbyLogger.shared.log("STRM 解析失败: \(error.localizedDescription)", level: .error, subsystem: "Playback")
                 showToast(error.localizedDescription, icon: "exclamationmark.triangle.fill", isError: true)
@@ -321,13 +327,13 @@ extension AppState {
                 "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
             ] : [:]
             resolvedTargetIsLocal = isLocal
-            resolvedRouteNote = isLocal ? "本地文件" : (isLiveStream ? "IPTV 直播" : "网络链接")
+            resolvedRouteNote = isLocal ? L10n.t("app.playback.text.007", "本地文件") : (isLiveStream ? "IPTV 直播" : L10n.t("app.playback.text.006", "网络链接"))
         }
 
         playbackStartGeneration &+= 1
         let parsed = MediaTitleParser.parse(rawName: title)
         let resolvedTitle = isLocal ? parsed.mainTitle : title
-        let resolvedSubtitle = isLocal ? parsed.subTitle : (url.isFileURL ? "本地文件" : "网络链接")
+        let resolvedSubtitle = isLocal ? parsed.subTitle : (url.isFileURL ? L10n.t("app.playback.text.007", "本地文件") : L10n.t("app.playback.text.006", "网络链接"))
 
         let server = EmbyServerConfig(name: "本地播放", host: "", username: "")
         let targetExt = resolvedTargetURL.pathExtension
@@ -360,17 +366,7 @@ extension AppState {
             $0.id == targetRecId || $0.streamURLString == targetStreamKey
         }
         let preservedDuration = (existingRecord?.durationSeconds ?? 0) > 0 ? existingRecord!.durationSeconds : 3600
-        addRecentMedia(name: resolvedTitle, urlString: targetStreamKey, isLocal: isLocal)
-        recordWatch(
-            title: resolvedTitle,
-            subtitle: resolvedSubtitle,
-            posterKey: existingRecord?.posterKey,
-            position: startSeconds,
-            duration: preservedDuration,
-            sourceType: isLocal ? "本地文件" : "网络直链",
-            streamURLString: targetStreamKey,
-            resolutionTag: isLocal ? "本地 4K" : "在线原画"
-        )
+        let preservedPosterKey = existingRecord?.posterKey
         self.activePlayback = ActivePlaybackSession(
             server: server,
             item: dummyItem,
@@ -380,6 +376,20 @@ extension AppState {
             selectedAudioIndex: nil,
             selectedSubtitleIndex: nil
         )
+        // Non-critical recents/watch-history writes deferred until after activePlayback is published.
+        Task { @MainActor [weak self] in
+            self?.addRecentMedia(name: resolvedTitle, urlString: targetStreamKey, isLocal: isLocal)
+            self?.recordWatch(
+                title: resolvedTitle,
+                subtitle: resolvedSubtitle,
+                posterKey: preservedPosterKey,
+                position: startSeconds,
+                duration: preservedDuration,
+                sourceType: isLocal ? "本地文件" : "网络直链",
+                streamURLString: targetStreamKey,
+                resolutionTag: isLocal ? "本地 4K" : "在线原画"
+            )
+        }
     }
 
     public func copyStreamDirectURL(
@@ -407,9 +417,9 @@ extension AppState {
             }
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(resource.streamURL.absoluteString, forType: .string)
-            showToast("已复制媒体直链", icon: "doc.on.doc.fill")
+            showToast(L10n.t("app.playback.toast.008", "已复制媒体直链"), icon: "doc.on.doc.fill")
         } catch {
-            showToast("解析播放链接失败: \(error.localizedDescription)", icon: "exclamationmark.triangle.fill", isError: true)
+            showToast(L10n.f("app.playback.toast.009", "解析播放链接失败: %@", "\(error.localizedDescription)"), icon: "exclamationmark.triangle.fill", isError: true)
         }
     }
 
@@ -457,21 +467,6 @@ extension AppState {
         let meta = formattedWatchRecordMetadata(for: targetItem, resolvedSeriesName: resolvedSeriesName)
         let posterURL = targetItem.uhdPosterURL ?? EmbyClient.shared.imageURL(server: server, item: targetItem, kind: .primary, maxWidth: 320)?.absoluteString
 
-        recordWatch(
-            title: meta.title,
-            subtitle: meta.subtitle,
-            posterKey: nil,
-            posterURL: posterURL,
-            position: startSec,
-            duration: targetItem.durationSeconds > 0 ? targetItem.durationSeconds : 7200,
-            sourceType: "Emby",
-            embyItemId: targetItem.id,
-            resolutionTag: targetItem.resolutionBadge ?? "4K UHD",
-            mediaType: targetItem.type,
-            seriesId: targetItem.seriesId,
-            serverId: server.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : server.id
-        )
-
         lastCompletedPlaybackKey = startKey
         lastCompletedPlaybackTimestamp = nowUptime
         self.activePlayback = ActivePlaybackSession(
@@ -483,11 +478,28 @@ extension AppState {
             selectedAudioIndex: nil,
             selectedSubtitleIndex: nil
         )
+        // Non-critical watch-history write deferred until after activePlayback is published.
+        Task { @MainActor [weak self] in
+            self?.recordWatch(
+                title: meta.title,
+                subtitle: meta.subtitle,
+                posterKey: nil,
+                posterURL: posterURL,
+                position: startSec,
+                duration: targetItem.durationSeconds > 0 ? targetItem.durationSeconds : 7200,
+                sourceType: "Emby",
+                embyItemId: targetItem.id,
+                resolutionTag: targetItem.resolutionBadge ?? "4K UHD",
+                mediaType: targetItem.type,
+                seriesId: targetItem.seriesId,
+                serverId: server.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : server.id
+            )
+        }
     }
 
     public func playOfflineDownload(_ entry: DownloadEntry, fromBeginning: Bool = false) {
         guard let resource = DonbyDownloadManager.shared.offlinePlayableResource(for: entry) else {
-            showToast("离线文件尚未下载完成或已损坏", icon: "exclamationmark.triangle.fill", isError: true)
+            showToast(L10n.t("app.playback.toast.010", "离线文件尚未下载完成或已损坏"), icon: "exclamationmark.triangle.fill", isError: true)
             return
         }
         let targetItem = entry.hydratedItemSnapshot
@@ -543,7 +555,7 @@ extension AppState {
         let targetItem: EmbyItem
         if item.isSeries {
             guard let picked = allSeriesEpisodes.first(where: { !isItemWatchedOfflineOrLocal($0) }) ?? allSeriesEpisodes.first else {
-                showToast("该离线剧集暂无可播放剧集", icon: "exclamationmark.triangle.fill", isError: true)
+                showToast(L10n.t("app.playback.toast.011", "该离线剧集暂无可播放剧集"), icon: "exclamationmark.triangle.fill", isError: true)
                 return
             }
             targetItem = picked
@@ -551,7 +563,7 @@ extension AppState {
             targetItem = item
         }
         guard let resource = DonbyDownloadManager.shared.offlinePlayableResource(forOfflineItem: targetItem, serverId: group.serverId) else {
-            showToast("离线文件不存在或已被移动", icon: "exclamationmark.triangle.fill", isError: true)
+            showToast(L10n.t("app.playback.toast.012", "离线文件不存在或已被移动"), icon: "exclamationmark.triangle.fill", isError: true)
             return
         }
         let targetServer = resolvedOwningServer(

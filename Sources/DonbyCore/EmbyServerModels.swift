@@ -10,12 +10,12 @@ public enum EmbyClientError: LocalizedError, Sendable {
 
     public var errorDescription: String? {
         switch self {
-        case .invalidServerURL(let url): return "服务器地址不合法: \(url)"
-        case .unauthorized: return "认证失败 (401)"
+        case .invalidServerURL(let url): return L10n.f("emby.error.invalidServerURL", "服务器地址不合法: %@", String(describing: url))
+        case .unauthorized: return L10n.t("emby.error.unauthorized", "认证失败 (401)")
         case .httpStatus(let code, let msg): return "HTTP \(code) \(msg)"
-        case .emptyToken: return "未获取到 Token"
-        case .noPlayableStream: return "无可用播放流"
-        case .decodingFailed(let r): return "解码失败: \(r)"
+        case .emptyToken: return L10n.t("emby.error.emptyToken", "未获取到 Token")
+        case .noPlayableStream: return L10n.t("emby.error.noPlayableStream", "无可用播放流")
+        case .decodingFailed(let r): return L10n.f("emby.error.decodingFailed", "解码失败: %@", String(describing: r))
         }
     }
 }
@@ -116,9 +116,21 @@ public enum ServerType: String, Codable, CaseIterable, Identifiable, Sendable {
     public var displayName: String {
         switch self {
         case .emby: return "Emby / UHDNow"
-        case .uhdNative: return "UHDNow 原生 API"
+        case .uhdNative: return L10n.t("server.type.uhdNative", "UHDNow 原生 API")
         case .jellyfin: return "Jellyfin"
-        case .feiniu: return "飞牛影视 (fnOS)"
+        case .feiniu: return L10n.t("server.type.feiniu.full", "飞牛影视 (fnOS)")
+        case .plex: return "Plex"
+        case .webdav: return "WebDAV"
+        case .smb: return "SMB"
+        }
+    }
+
+    public var shortBadgeName: String {
+        switch self {
+        case .uhdNative: return "UHDNow"
+        case .jellyfin: return "Jellyfin"
+        case .emby: return "Emby"
+        case .feiniu: return L10n.t("server.type.feiniu.short", "飞牛影视")
         case .plex: return "Plex"
         case .webdav: return "WebDAV"
         case .smb: return "SMB"
@@ -178,7 +190,7 @@ public struct ServerLineInfo: Codable, Identifiable, Hashable, Sendable {
         let lower = trimmed.lowercased()
 
         if lower == "cn cdn" || (lower.contains("cn cdn") && !lower.contains("cloudflare")) {
-            return "中国大陆 CDN"
+            return L10n.t("server.line.mainlandCDN", "中国大陆 CDN")
         }
         if lower == "cf cdn pro" || lower == "cloudflare cdn pro" || lower.contains("cloudflare pro") {
             return "Cloudflare Pro CDN"
@@ -376,7 +388,7 @@ public struct EmbyServerConfig: Codable, Identifiable, Hashable, Sendable {
 
     public var activeLineName: String {
         if let selectedLineId, let line = backupLines.first(where: { $0.id == selectedLineId }) { return line.cleanDisplayName }
-        return "主线路"
+        return L10n.t("server.line.primary", "主线路")
     }
 
     public var cardDisplayTitle: String {
@@ -386,6 +398,74 @@ public struct EmbyServerConfig: Codable, Identifiable, Hashable, Sendable {
 
     public var sidebarDisplayTitle: String {
         return cardDisplayTitle
+    }
+
+    /// Returns a concise differentiator (username, type, host, or ordinal) when multiple servers
+    /// share the same `cardDisplayTitle` (for example, multiple UHDNow accounts), or `nil` when unique.
+    public func disambiguationSubtitle(in servers: [EmbyServerConfig]) -> String? {
+        let base = cardDisplayTitle
+        let sameTitle = servers.filter { $0.cardDisplayTitle == base }
+        guard sameTitle.count > 1 else { return nil }
+
+        let sameTitleAndType = sameTitle.filter { $0.type == type }
+        let trimmedUsername = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedHost = host.trimmingCharacters(in: .whitespacesAndNewlines)
+        let badge = type.shortBadgeName
+
+        if sameTitleAndType.count == 1 {
+            if badge != base {
+                return badge
+            }
+            if !trimmedUsername.isEmpty {
+                return trimmedUsername
+            }
+            return badge
+        }
+
+        let needsTypePrefix = sameTitle.count > sameTitleAndType.count && badge != base
+        let prefix = needsTypePrefix ? "\(badge) · " : ""
+
+        if !trimmedUsername.isEmpty {
+            let sameUsernameCount = sameTitleAndType.filter {
+                $0.username.trimmingCharacters(in: .whitespacesAndNewlines) == trimmedUsername
+            }.count
+            if sameUsernameCount == 1 {
+                return "\(prefix)\(trimmedUsername)"
+            }
+            if !trimmedHost.isEmpty && trimmedHost != base {
+                return "\(prefix)\(trimmedUsername) @ \(trimmedHost)"
+            }
+            if let ordinal = sameTitleAndType.firstIndex(where: { $0.id == id }) {
+                return "\(prefix)\(trimmedUsername) #\(ordinal + 1)"
+            }
+            return "\(prefix)\(trimmedUsername)"
+        }
+
+        if !trimmedHost.isEmpty && trimmedHost != base {
+            let sameHostCount = sameTitleAndType.filter {
+                $0.host.trimmingCharacters(in: .whitespacesAndNewlines) == trimmedHost
+            }.count
+            if sameHostCount == 1 {
+                return "\(prefix)\(trimmedHost)"
+            }
+            if let ordinal = sameTitleAndType.firstIndex(where: { $0.id == id }) {
+                return "\(prefix)\(trimmedHost) #\(ordinal + 1)"
+            }
+            return "\(prefix)\(trimmedHost)"
+        }
+
+        if let ordinal = sameTitleAndType.firstIndex(where: { $0.id == id }) {
+            return "\(prefix)\(badge) #\(ordinal + 1)"
+        }
+        return "\(prefix)\(badge)"
+    }
+
+    public func disambiguatedDisplayTitle(in servers: [EmbyServerConfig]) -> String {
+        let base = cardDisplayTitle
+        guard let subtitle = disambiguationSubtitle(in: servers), !subtitle.isEmpty else {
+            return base
+        }
+        return "\(base) (\(subtitle))"
     }
 
     public static func resolvedDisplayName(
@@ -418,16 +498,16 @@ public struct EmbyServerConfig: Codable, Identifiable, Hashable, Sendable {
     public var relativeWatchTimeText: String {
         guard let date = lastWatchedDate else { return "" }
         let seconds = Int(Date().timeIntervalSince(date))
-        if seconds < 120 { return "刚刚观看" }
+        if seconds < 120 { return L10n.t("time.ago.justWatched", "刚刚观看") }
         let minutes = seconds / 60
-        if minutes < 60 { return "\(minutes)分钟前" }
+        if minutes < 60 { return L10n.f("time.ago.minutes", "%@分钟前", String(describing: minutes)) }
         let hours = minutes / 60
-        if hours < 24 { return "\(hours)小时前" }
+        if hours < 24 { return L10n.f("time.ago.hours", "%@小时前", String(describing: hours)) }
         let days = hours / 24
-        if days < 30 { return "\(days)天前" }
+        if days < 30 { return L10n.f("time.ago.days", "%@天前", String(describing: days)) }
         let months = days / 30
-        if months < 12 { return "\(months)月前" }
-        return "\(months / 12)年前"
+        if months < 12 { return L10n.f("time.ago.months", "%@月前", String(describing: months)) }
+        return L10n.f("time.ago.years", "%@年前", String(describing: months / 12))
     }
 
     public var usesUHDLogo: Bool {
@@ -457,7 +537,7 @@ public struct EmbyServerConfig: Codable, Identifiable, Hashable, Sendable {
                 syncedLines.append(updated)
             } else {
                 if lower == mainURL && domains.count == 1 { continue }
-                syncedLines.append(ServerLineInfo(name: item.name.isEmpty ? "云端线路 \(syncedLines.count + 1)" : item.name, url: normalizedURL, isAutoSynced: true))
+                syncedLines.append(ServerLineInfo(name: item.name.isEmpty ? L10n.f("server.line.cloudSynced", "云端线路 %@", String(describing: syncedLines.count + 1)) : item.name, url: normalizedURL, isAutoSynced: true))
             }
         }
         self.backupLines = manualLines + syncedLines

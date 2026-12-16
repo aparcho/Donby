@@ -375,7 +375,7 @@ extension UHDStreamClient {
         let data = try await performRequest(UHDItemsOnlyDTO<UHDSeasonCardDTO>.self, request: req, priority: .normal)
         let apiBase = apiBase(for: server)
         return data.items.map { s in
-            let fallbackTitle = s.seasonNumber == 0 ? "特别篇" : "第 \(s.seasonNumber) 季"
+            let fallbackTitle = s.seasonNumber == 0 ? L10n.t("media.season.specials", "特别篇") : L10n.f("media.season.numbered", "第 %@ 季", String(describing: s.seasonNumber))
             return EmbyItem(
                 id: s.id,
                 name: (s.title?.isEmpty == false) ? s.title! : fallbackTitle,
@@ -548,8 +548,8 @@ extension UHDStreamClient {
             token: server.accessToken,
             timeout: 15
         )
-        let assets = try await performRequest(UHDAssetResponseDTO.self, request: assetReq, priority: .normal)
-        await UHDAssetResponseCache.shared.set(assets, serverId: server.id, itemType: itemKind, itemId: item.id)
+        let assets = try await fetchAssetsSingleFlight(
+            server: server, itemKind: itemKind, itemId: item.id, request: assetReq, playbackPriority: false)
         return assets.videos.map { mapVideoAsset($0, resolvedBase: apiBase(for: server)) }
     }
 
@@ -576,14 +576,30 @@ extension UHDStreamClient {
         let knownLine = selectedDomainLine(for: server)
 
         let cachedAssets = await UHDAssetResponseCache.shared.get(serverId: server.id, itemType: itemKind, itemId: item.id)
-        // Spec: /resolve returns Cache-Control: no-store -> always resolve fresh per playback/download round in parallel with /assets.
-        async let knownDomainResultTask: Result<URL, Error>? = {
-            guard let knownLine, let domainId = knownLine.domainId else { return nil }
+        // Spec: /resolve returns Cache-Control: no-store -> always resolve fresh per playback/download round.
+        // Known line: /resolve runs in parallel with /assets. Cold path (no synced line): /domains + /resolve
+        // run as one chain, still in parallel with /assets, instead of serially after it.
+        let usedKnownLine = knownLine?.domainId?.isEmpty == false
+        async let domainResultTask: Result<URL, Error> = {
             do {
+                if let knownLine, let domainId = knownLine.domainId, !domainId.isEmpty {
+                    let url = try await resolvePlaybackDomain(
+                        server: server,
+                        domainId: domainId,
+                        apiBaseOverride: knownLine.url,
+                        cacheTTL: 0
+                    )
+                    return .success(url)
+                }
+                let fetched = try await fetchPlaybackDomains(server: server)
+                let preferred = UHDModuleEndpoints.pickPreferredDefaultLine(from: fetched, loggedInBaseURL: activeBase) ?? fetched.first
+                guard let firstId = preferred?.domainId, !firstId.isEmpty else {
+                    throw EmbyClientError.noPlayableStream
+                }
                 let url = try await resolvePlaybackDomain(
                     server: server,
-                    domainId: domainId,
-                    apiBaseOverride: knownLine.url,
+                    domainId: firstId,
+                    apiBaseOverride: preferred?.url,
                     cacheTTL: 0
                 )
                 return .success(url)
@@ -596,45 +612,31 @@ extension UHDStreamClient {
         if let cachedAssets {
             assets = cachedAssets
         } else {
-            assets = try await performRequest(UHDAssetResponseDTO.self, request: assetReq, priority: .playback)
-            await UHDAssetResponseCache.shared.set(assets, serverId: server.id, itemType: itemKind, itemId: item.id)
+            assets = try await fetchAssetsSingleFlight(
+                server: server, itemKind: itemKind, itemId: item.id, request: assetReq, playbackPriority: true)
         }
         guard !assets.videos.isEmpty else {
             throw EmbyClientError.noPlayableStream
         }
 
         let resolvedBase: String
-        if let initialResult = await knownDomainResultTask {
-            switch initialResult {
-            case .success(let resolved):
-                resolvedBase = resolved.absoluteString
-            case .failure(let error):
-                if shouldSkipDomainRefresh(after: error) {
-                    throw error
-                }
-                // Spec: 404 (or unreachable API_BASE) -> refresh domain list (falling back to UHD_BASE) and re-resolve.
-                let refreshed = try await fetchPlaybackDomains(server: server)
-                let fallbackLine = UHDModuleEndpoints.pickPreferredDefaultLine(from: refreshed, loggedInBaseURL: activeBase) ?? refreshed.first
-                guard let fallbackId = fallbackLine?.domainId, !fallbackId.isEmpty else {
-                    throw error
-                }
-                resolvedBase = try await resolvePlaybackDomain(
-                    server: server,
-                    domainId: fallbackId,
-                    apiBaseOverride: fallbackLine?.url,
-                    cacheTTL: 0
-                ).absoluteString
+        switch await domainResultTask {
+        case .success(let resolved):
+            resolvedBase = resolved.absoluteString
+        case .failure(let error):
+            guard usedKnownLine, !shouldSkipDomainRefresh(after: error) else {
+                throw error
             }
-        } else {
-            let fetched = try await fetchPlaybackDomains(server: server)
-            let preferred = UHDModuleEndpoints.pickPreferredDefaultLine(from: fetched, loggedInBaseURL: activeBase) ?? fetched.first
-            guard let firstId = preferred?.domainId, !firstId.isEmpty else {
-                throw EmbyClientError.noPlayableStream
+            // Spec: 404 (or unreachable API_BASE) -> refresh domain list (falling back to UHD_BASE) and re-resolve.
+            let refreshed = try await fetchPlaybackDomains(server: server)
+            let fallbackLine = UHDModuleEndpoints.pickPreferredDefaultLine(from: refreshed, loggedInBaseURL: activeBase) ?? refreshed.first
+            guard let fallbackId = fallbackLine?.domainId, !fallbackId.isEmpty else {
+                throw error
             }
             resolvedBase = try await resolvePlaybackDomain(
                 server: server,
-                domainId: firstId,
-                apiBaseOverride: preferred?.url,
+                domainId: fallbackId,
+                apiBaseOverride: fallbackLine?.url,
                 cacheTTL: 0
             ).absoluteString
         }
@@ -709,7 +711,7 @@ extension UHDStreamClient {
             let trimmedLangs = sub.languages
                 .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
                 .filter { !$0.isEmpty }
-            let formattedLangs = trimmedLangs.map { $0.lowercased() == "original" ? "原版" : $0 }
+            let formattedLangs = trimmedLangs.map { $0.lowercased() == "original" ? L10n.t("uhd.audio.originalLanguage", "原版") : $0 }
             let langSuffix = formattedLangs.isEmpty ? "" : " (\(formattedLangs.joined(separator: ",")))"
             let rawName = sub.name.trimmingCharacters(in: .whitespacesAndNewlines)
             let baseName = (!rawName.isEmpty && !sub.displayName.localizedCaseInsensitiveContains(rawName))

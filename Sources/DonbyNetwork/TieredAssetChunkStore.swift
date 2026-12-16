@@ -192,6 +192,18 @@ public final class TieredAssetChunkStore: @unchecked Sendable {
         return cached
     }
 
+    public func progressFast() -> (cachedBytes: Int64, totalBytes: Int64, isFullyCached: Bool) {
+        var cached: Int64 = 0
+        var total: Int64 = 0
+        var full = false
+        dk_net_store_get_progress(rawStore, &cached, &total, &full)
+        return (cached, total, full)
+    }
+
+    public func contiguousCachedEndOffset(fromByteOffset offset: Int64) -> Int64 {
+        dk_net_store_contiguous_cached_end_offset(rawStore, max(0, offset))
+    }
+
     public func totalSizeFast() -> Int64 {
         lock.lock()
         defer { lock.unlock() }
@@ -301,6 +313,15 @@ public final class TieredAssetChunkStore: @unchecked Sendable {
 
     public func hasChunk(_ index: Int) -> Bool {
         dk_net_store_has_chunk(rawStore, Int32(index))
+    }
+
+    /// Creates a cache-only native `DKThumbnailer` backed strictly by already-cached L1/L2 chunks (zero network I/O).
+    public func createCacheOnlyThumbnailer() -> OpaquePointer? {
+        lock.lock()
+        let removed = isRemovedFromDisk || isClosedForDisk
+        lock.unlock()
+        guard !removed else { return nil }
+        return dk_thumbnailer_create_from_store(rawStore)
     }
 
     public func expectedChunkLength(for index: Int) -> Int {
