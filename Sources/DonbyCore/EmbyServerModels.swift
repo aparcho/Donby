@@ -519,16 +519,21 @@ public struct EmbyServerConfig: Codable, Identifiable, Hashable, Sendable {
 
     public mutating func mergeExtDomains(_ domains: [EmbyExtDomainItem]) {
         let manualLines = backupLines.filter { !$0.isAutoSynced }
-        let existingAutoByURL = Dictionary(uniqueKeysWithValues: backupLines.filter(\.isAutoSynced).map { ($0.url.lowercased(), $0) })
-        let manualURLs = Set(manualLines.map { $0.url.lowercased() })
-        let mainURL = mainLineURL.lowercased()
+        let existingAutoByURL = Dictionary(
+            backupLines.filter(\.isAutoSynced).map { (ServerLineInfo.normalizeBaseURL($0.url).lowercased(), $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let manualURLs = Set(manualLines.map { ServerLineInfo.normalizeBaseURL($0.url).lowercased() })
+        let mainURL = ServerLineInfo.normalizeBaseURL(mainLineURL).lowercased()
 
         var syncedLines: [ServerLineInfo] = []
+        var seenSyncedURLs = Set<String>()
         for item in domains {
             let normalizedURL = ServerLineInfo.normalizeBaseURL(item.url)
             guard !normalizedURL.isEmpty else { continue }
             let lower = normalizedURL.lowercased()
             if manualURLs.contains(lower) { continue }
+            guard seenSyncedURLs.insert(lower).inserted else { continue }
             if let existing = existingAutoByURL[lower] {
                 var updated = existing
                 updated.name = item.name.isEmpty ? existing.name : item.name

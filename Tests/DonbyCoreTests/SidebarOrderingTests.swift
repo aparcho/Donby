@@ -213,4 +213,31 @@ struct SidebarOrderingTests {
         let emptyUsers = [uhd1, uhd2]
         #expect(uhd1.disambiguatedDisplayTitle(in: emptyUsers) != uhd2.disambiguatedDisplayTitle(in: emptyUsers))
     }
+
+    @Test func mergeExtDomainsDeduplicatesExistingAndIncomingURLsWithoutCrashing() {
+        var server = EmbyServerConfig(
+            name: "DemoEmby",
+            type: .emby,
+            host: "https://main.example.com",
+            username: "user"
+        )
+        server.backupLines = [
+            ServerLineInfo(name: "Manual", url: "https://manual.example.com", isAutoSynced: false),
+            ServerLineInfo(name: "Cloud Dup 1", url: "https://line1.example.com/", isAutoSynced: true),
+            ServerLineInfo(name: "Cloud Dup 2", url: "https://LINE1.example.com", isAutoSynced: true)
+        ]
+
+        server.mergeExtDomains([
+            EmbyExtDomainItem(name: "线路1", url: "https://line1.example.com"),
+            EmbyExtDomainItem(name: "线路1重复", url: "https://LINE1.example.com/"),
+            EmbyExtDomainItem(name: "手动重复", url: "https://manual.example.com/"),
+            EmbyExtDomainItem(name: "线路2", url: "https://line2.example.com")
+        ])
+
+        let autoLines = server.backupLines.filter(\.isAutoSynced)
+        #expect(autoLines.count == 2)
+        #expect(autoLines.map(\.url) == ["https://line1.example.com", "https://line2.example.com"])
+        #expect(autoLines.first?.name == "线路1")
+        #expect(server.backupLines.filter { !$0.isAutoSynced }.count == 1)
+    }
 }
