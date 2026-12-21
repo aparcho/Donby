@@ -180,9 +180,16 @@ extension PlayerView {
                 if let idx = session.episodesQueue.firstIndex(where: { $0.id == currentItem.id }),
                    session.episodesQueue.indices.contains(idx + 1) {
                     let nextEp = session.episodesQueue[idx + 1]
-                    appState.showToast(L10n.f("player.toast.autoplay_next", "正在自动连播下一集: %@", String(describing: nextEp.name)), icon: "forward.end.fill")
-                    switchToEpisode(nextEp)
-                    return
+                    // In an active Watch Party, a non-host guest's natural episode-end must not
+                    // silently switch their local player away from the room's media — only the
+                    // host (or any member in shared-control mode) may drive auto-advance.
+                    let allowsAutoAdvance = (companionBox.companion as? WatchPartyAutoAdvanceGating)?
+                        .allowsLocalEpisodeAutoAdvance ?? true
+                    if allowsAutoAdvance {
+                        appState.showToast(L10n.f("player.toast.autoplay_next", "正在自动连播下一集: %@", String(describing: nextEp.name)), icon: "forward.end.fill")
+                        switchToEpisode(nextEp)
+                        return
+                    }
                 }
             } else if pState == DK_STATE_ERROR && openingErrorMessage == nil {
                 stopNativeKernel()
@@ -475,7 +482,7 @@ extension PlayerView {
                 self.playerHandle = validHandle
                 self.isOpeningMedia = false
 
-                dk_player_set_rate(validHandle, speed)
+                dk_player_set_rate(validHandle, speed); self.playbackSpeed = dk_player_get_rate(validHandle)
                 dk_player_set_volume(validHandle, vol, muted)
                 self.applyKernelSubtitleStyle()
 
@@ -698,34 +705,24 @@ extension PlayerView {
         }
     }
 
+    func guardLocalPlaybackControlAllowed() -> Bool {
+        if !WatchPartySessionManager.shared.shouldAllowLocalPlaybackControl {
+            WatchPartySessionManager.shared.showTransientToast(L10n.t("watchparty.toast.host_only_locked", "当前房间仅房主可控制播放"))
+            return false
+        }
+        return true
+    }
+
     func togglePlayPause() {
-        guard let handle = playerHandle else { return }
-        if dk_player_get_state(handle) == DK_STATE_ENDED {
-            didHandlePlaybackEnded = false
-            finishedItemPendingCleanup = nil
-            autoHideBox.liveCurrentTime = 0
-            autoHideBox.lastObservedPos = 0
-            autoHideBox.lastObservedPosUptime = ProcessInfo.processInfo.systemUptime
-            isWaitingForSeekOrBuffer = false
-            telemetryBox.updateCurrentTime(0, force: true, syncLegacy: activeDrawer == .mediaInfo)
-            dk_player_seek(handle, 0, true)
-            dk_player_play(handle)
-            isPlaying = true
-            return
-        }
-        if isPlaying {
-            dk_player_pause(handle)
-            isPlaying = false
-            saveCurrentWatchProgress(isFinal: false)
-            appState.flushWatchHistory()
-        } else {
-            autoHideBox.lastObservedPos = dk_player_get_position(handle)
-            autoHideBox.lastObservedPosUptime = ProcessInfo.processInfo.systemUptime
-            isWaitingForSeekOrBuffer = false
-            dk_player_play(handle)
-            isPlaying = true
-        }
+        guard guardLocalPlaybackControlAllowed() else { return }
+        guard playerHandle != nil else { return }
+        let wasEnded = dk_player_get_state(playerHandle!) == DK_STATE_ENDED
+        applyRemotePlayPause(paused: isPlaying)
         traktNotifyPlayPauseChanged(isPlaying: isPlaying)
+        if wasEnded {
+            // Ended-replay restarts from 0 — make sure the room/companion follows the restart, not just the pause state.
+            companionBox.companion?.onLocalSeek(seconds: 0, isPlaying: isPlaying, playbackSpeed: playbackSpeed)
+        }
         companionBox.companion?.onLocalPlayPauseChanged(
             isPlaying: isPlaying,
             livePos: autoHideBox.liveCurrentTime,
@@ -734,6 +731,7 @@ extension PlayerView {
     }
 
     func seekRelative(_ delta: Double) {
+        guard guardLocalPlaybackControlAllowed() else { return }
         let base = autoHideBox.pendingCoalescedSeekTarget ?? autoHideBox.liveCurrentTime
         let target = max(0, min(telemetryBox.duration, base + delta))
         if autoHideBox.coalescedSeekTask == nil { seekTo(target) } else { // leading edge: dispatch at 0ms
@@ -754,23 +752,8 @@ extension PlayerView {
     }
 
     func seekTo(_ seconds: Double, accurate: Bool = false) {
-        autoHideBox.coalescedSeekTask?.cancel()
-        autoHideBox.coalescedSeekTask = nil
-        autoHideBox.pendingCoalescedSeekTarget = nil
-        didHandlePlaybackEnded = false
-        seekGeneration += 1
-        lastSeekCommitUptime = ProcessInfo.processInfo.systemUptime
-        lastSeekCommitTarget = seconds
-        autoHideBox.lastObservedPos = seconds
-        autoHideBox.lastObservedPosUptime = lastSeekCommitUptime
-        autoHideBox.liveCurrentTime = seconds
-        telemetryBox.updateCurrentTime(seconds, force: true, syncLegacy: activeDrawer == .mediaInfo)
-        if let handle = playerHandle {
-            let curPos = dk_player_get_position(handle) // uncached seek: show buffering now, not after 0.48s stall
-            if isPlaying, !currentResource.isLocalOrOfflineMedia, seconds < curPos - 0.5 || seconds > curPos + autoHideBox.liveBufferedAheadSeconds { isWaitingForSeekOrBuffer = true }
-            dk_player_seek(handle, seconds, accurate)
-            activeTurboHandle?.wakeWaitingReads()
-        }
+        guard guardLocalPlaybackControlAllowed() else { return }
+        applyRemoteSeek(to: seconds, accurate: accurate)
         companionBox.companion?.onLocalSeek(seconds: seconds, isPlaying: isPlaying, playbackSpeed: playbackSpeed)
     }
 

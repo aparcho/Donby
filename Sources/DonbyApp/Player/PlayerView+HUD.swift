@@ -166,6 +166,7 @@ extension PlayerView {
             volume: $volume,
             isMuted: $isMuted,
             colorPipelineState: $colorPipelineState,
+            showDetailedStatsHUD: $appState.showDetailedStatsHUD,
             accentColor: drawerSelectedAccentTint(),
             onAdjacentEpisode: { playAdjacentEpisode(offset: $0) },
             onSeekRelative: { seekRelative($0) },
@@ -359,15 +360,22 @@ extension PlayerView {
         }
     }
 
+    private var canChangeSpeedInRoom: Bool {
+        WatchPartySessionManager.shared.activeSnapshot?.canControlPlayback ?? true
+    }
+
     @ViewBuilder
     private var speedMenuContent: some View {
         Text(L10n.t("player.menu.speed.title", "选择播放倍速"))
         Divider()
+        if !canChangeSpeedInRoom {
+            Text(L10n.t("player.menu.speed.room_locked", "房间由房主控制播放速度"))
+        }
         ForEach([0.5, 0.75, 1.0, 1.25, 1.5, 2.0], id: \.self) { spd in
             Button {
-                playbackSpeed = Float(spd)
-                if let handle = playerHandle { dk_player_set_rate(handle, playbackSpeed) }
-                companionBox.companion?.onLocalRateChanged(rate: spd, isPlaying: isPlaying, livePos: autoHideBox.liveCurrentTime)
+                guard canChangeSpeedInRoom else { return }
+                applyRemoteRate(spd)
+                companionBox.companion?.onLocalRateChanged(rate: Double(playbackSpeed), isPlaying: isPlaying, livePos: autoHideBox.liveCurrentTime)
             } label: {
                 let isSel = abs(playbackSpeed - Float(spd)) < 0.05
                 let title = L10n.f("player.menu.speed.item", "%.2gx 倍速", spd)
@@ -437,6 +445,15 @@ extension PlayerView {
             }
             Button(L10n.t("player.menu.view_logs", "查看运行日志 (L)")) {
                 showLogSheet = true
+            }
+            Button {
+                appState.showDetailedStatsHUD.toggle()
+            } label: {
+                if appState.showDetailedStatsHUD {
+                    Label(L10n.t("player.statsHud.toggle", "详细统计信息 HUD (I)"), systemImage: "checkmark")
+                } else {
+                    Text(L10n.t("player.statsHud.toggle", "详细统计信息 HUD (I)"))
+                }
             }
         }
         Divider()
@@ -609,6 +626,7 @@ private struct PlayerBottomControlBarView<
     @Binding var volume: Float
     @Binding var isMuted: Bool
     @Binding var colorPipelineState: PlayerColorPipelineState
+    @Binding var showDetailedStatsHUD: Bool
     let accentColor: Color
     let onAdjacentEpisode: (Int) -> Void
     let onSeekRelative: (Double) -> Void
@@ -734,9 +752,11 @@ private struct PlayerBottomControlBarView<
                         activeLineName: activeLineName,
                         accentColor: accentColor,
                         colorPipelineState: $colorPipelineState,
+                        superFrameCapable: PerfBudgetGate.allowsSuperFrame() && DKSuperFrameCapability.isDefaultDeviceSupported(),
                         onToggleHardwareDecode: onToggleHardwareDecode,
                         onSwitchLine: onSwitchLine,
-                        onOpenMediaInfo: onOpenMediaInfo
+                        onOpenMediaInfo: onOpenMediaInfo,
+                        showDetailedStatsHUD: $showDetailedStatsHUD
                     )
 
                     PlayerCircleMenu(tooltip: L10n.t("player.hud.speed", "播放速度")) {

@@ -113,6 +113,234 @@ public protocol DonbyPlayerCompanion: AnyObject {
 }
 
 @MainActor
+public final class CompositePlayerCompanion: DonbyPlayerCompanion {
+    private let core: any DonbyPlayerCompanion
+    private let extensionCompanion: (any DonbyPlayerCompanion)?
+    private let notifyHost: () -> Void
+
+    public init(
+        core: any DonbyPlayerCompanion,
+        extensionCompanion: (any DonbyPlayerCompanion)?,
+        notifyHost: @escaping () -> Void
+    ) {
+        self.core = core
+        self.extensionCompanion = extensionCompanion
+        self.notifyHost = notifyHost
+    }
+
+    private var isUniversalPartyActive: Bool {
+        WatchPartySessionManager.shared.isInRoom
+    }
+
+    private var isExtensionPartyActive: Bool {
+        DonbyAppExtensionCenter.shared.isExtensionWatchPartyActive?() == true
+    }
+
+    private var activeVisualCompanion: any DonbyPlayerCompanion {
+        if isUniversalPartyActive {
+            return core
+        }
+        if isExtensionPartyActive, let ext = extensionCompanion {
+            return ext
+        }
+        return core
+    }
+
+    public var showsCompanionDrawerTab: Bool {
+        (extensionCompanion?.showsCompanionDrawerTab == true) || core.showsCompanionDrawerTab
+    }
+
+    public func bindDriver(
+        pauseAndGetPosition: @escaping () -> Double,
+        play: @escaping () -> Void,
+        pause: @escaping () -> Void,
+        seekAccurate: @escaping (Double) -> Void,
+        setRate: @escaping (Float) -> Void,
+        switchMedia: @escaping (EmbyItem, ResolvedPlaybackResource, Double) -> Void,
+        snapshot: @escaping () -> DonbyPlayerStateSnapshot
+    ) {
+        core.bindDriver(
+            pauseAndGetPosition: pauseAndGetPosition,
+            play: play,
+            pause: pause,
+            seekAccurate: seekAccurate,
+            setRate: setRate,
+            switchMedia: switchMedia,
+            snapshot: snapshot
+        )
+        extensionCompanion?.bindDriver(
+            pauseAndGetPosition: pauseAndGetPosition,
+            play: play,
+            pause: pause,
+            seekAccurate: seekAccurate,
+            setRate: setRate,
+            switchMedia: switchMedia,
+            snapshot: snapshot
+        )
+    }
+
+    public func onAppear() {
+        core.onAppear()
+        extensionCompanion?.onAppear()
+    }
+
+    public func onMediaOrFirstFrameChanged(
+        item: EmbyItem,
+        mediaSource: MediaSourceInfo,
+        enableDanmaku: Bool,
+        hasRenderedFirstFrame: Bool
+    ) async {
+        await core.onMediaOrFirstFrameChanged(
+            item: item,
+            mediaSource: mediaSource,
+            enableDanmaku: enableDanmaku,
+            hasRenderedFirstFrame: hasRenderedFirstFrame
+        )
+        await extensionCompanion?.onMediaOrFirstFrameChanged(
+            item: item,
+            mediaSource: mediaSource,
+            enableDanmaku: enableDanmaku,
+            hasRenderedFirstFrame: hasRenderedFirstFrame
+        )
+    }
+
+    public func onProgressTick(
+        nowUptime: TimeInterval,
+        livePos: Double,
+        isPlaying: Bool,
+        hasRenderedFirstFrame: Bool,
+        isOpeningMedia: Bool,
+        isWaitingForSeekOrBuffer: Bool,
+        didHandlePlaybackEnded: Bool,
+        playbackSpeed: Float
+    ) {
+        if isUniversalPartyActive {
+            core.onProgressTick(
+                nowUptime: nowUptime,
+                livePos: livePos,
+                isPlaying: isPlaying,
+                hasRenderedFirstFrame: hasRenderedFirstFrame,
+                isOpeningMedia: isOpeningMedia,
+                isWaitingForSeekOrBuffer: isWaitingForSeekOrBuffer,
+                didHandlePlaybackEnded: didHandlePlaybackEnded,
+                playbackSpeed: playbackSpeed
+            )
+        } else if isExtensionPartyActive {
+            extensionCompanion?.onProgressTick(
+                nowUptime: nowUptime,
+                livePos: livePos,
+                isPlaying: isPlaying,
+                hasRenderedFirstFrame: hasRenderedFirstFrame,
+                isOpeningMedia: isOpeningMedia,
+                isWaitingForSeekOrBuffer: isWaitingForSeekOrBuffer,
+                didHandlePlaybackEnded: didHandlePlaybackEnded,
+                playbackSpeed: playbackSpeed
+            )
+        } else {
+            core.onProgressTick(
+                nowUptime: nowUptime,
+                livePos: livePos,
+                isPlaying: isPlaying,
+                hasRenderedFirstFrame: hasRenderedFirstFrame,
+                isOpeningMedia: isOpeningMedia,
+                isWaitingForSeekOrBuffer: isWaitingForSeekOrBuffer,
+                didHandlePlaybackEnded: didHandlePlaybackEnded,
+                playbackSpeed: playbackSpeed
+            )
+        }
+    }
+
+    public func onPlaybackEnded(livePos: Double, playbackSpeed: Float) {
+        if isUniversalPartyActive {
+            core.onPlaybackEnded(livePos: livePos, playbackSpeed: playbackSpeed)
+        } else if isExtensionPartyActive {
+            extensionCompanion?.onPlaybackEnded(livePos: livePos, playbackSpeed: playbackSpeed)
+        } else {
+            core.onPlaybackEnded(livePos: livePos, playbackSpeed: playbackSpeed)
+        }
+    }
+
+    public func onLocalPlayPauseChanged(isPlaying: Bool, livePos: Double, playbackSpeed: Float) {
+        if isUniversalPartyActive {
+            core.onLocalPlayPauseChanged(isPlaying: isPlaying, livePos: livePos, playbackSpeed: playbackSpeed)
+        } else if isExtensionPartyActive {
+            extensionCompanion?.onLocalPlayPauseChanged(isPlaying: isPlaying, livePos: livePos, playbackSpeed: playbackSpeed)
+        } else {
+            core.onLocalPlayPauseChanged(isPlaying: isPlaying, livePos: livePos, playbackSpeed: playbackSpeed)
+        }
+    }
+
+    public func onLocalSeek(seconds: Double, isPlaying: Bool, playbackSpeed: Float) {
+        if isUniversalPartyActive {
+            core.onLocalSeek(seconds: seconds, isPlaying: isPlaying, playbackSpeed: playbackSpeed)
+        } else if isExtensionPartyActive {
+            extensionCompanion?.onLocalSeek(seconds: seconds, isPlaying: isPlaying, playbackSpeed: playbackSpeed)
+        } else {
+            core.onLocalSeek(seconds: seconds, isPlaying: isPlaying, playbackSpeed: playbackSpeed)
+        }
+    }
+
+    public func onLocalRateChanged(rate: Double, isPlaying: Bool, livePos: Double) {
+        if isUniversalPartyActive {
+            core.onLocalRateChanged(rate: rate, isPlaying: isPlaying, livePos: livePos)
+        } else if isExtensionPartyActive {
+            extensionCompanion?.onLocalRateChanged(rate: rate, isPlaying: isPlaying, livePos: livePos)
+        } else {
+            core.onLocalRateChanged(rate: rate, isPlaying: isPlaying, livePos: livePos)
+        }
+    }
+
+    public func onLocalEpisodeSwitched(assetId: String, positionSeconds: Double, playbackSpeed: Float) {
+        if isUniversalPartyActive {
+            core.onLocalEpisodeSwitched(assetId: assetId, positionSeconds: positionSeconds, playbackSpeed: playbackSpeed)
+        } else if isExtensionPartyActive {
+            extensionCompanion?.onLocalEpisodeSwitched(assetId: assetId, positionSeconds: positionSeconds, playbackSpeed: playbackSpeed)
+        } else {
+            core.onLocalEpisodeSwitched(assetId: assetId, positionSeconds: positionSeconds, playbackSpeed: playbackSpeed)
+        }
+    }
+
+    public func onPlayerClose() {
+        core.onPlayerClose()
+        extensionCompanion?.onPlayerClose()
+    }
+
+    public func makeVideoOverlay(
+        isEnabled: Bool,
+        isPlaying: Bool,
+        playbackRate: Double,
+        timeProvider: @escaping () -> (Double, TimeInterval)
+    ) -> AnyView {
+        activeVisualCompanion.makeVideoOverlay(
+            isEnabled: isEnabled,
+            isPlaying: isPlaying,
+            playbackRate: playbackRate,
+            timeProvider: timeProvider
+        )
+    }
+
+    public func makeTopBarControls(activeDrawer: Binding<PlayerDrawerTab?>) -> AnyView {
+        activeVisualCompanion.makeTopBarControls(activeDrawer: activeDrawer)
+    }
+
+    public func makeContextMenuItems(activeDrawer: Binding<PlayerDrawerTab?>) -> AnyView {
+        activeVisualCompanion.makeContextMenuItems(activeDrawer: activeDrawer)
+    }
+
+    public func makeDrawerContent(accentTint: Color) -> AnyView {
+        activeVisualCompanion.makeDrawerContent(accentTint: accentTint)
+    }
+
+    public func wrapPlayerSheets(_ content: AnyView, currentItem: EmbyItem, currentMediaSource: MediaSourceInfo) -> AnyView {
+        let coreWrapped = core.wrapPlayerSheets(content, currentItem: currentItem, currentMediaSource: currentMediaSource)
+        if let ext = extensionCompanion {
+            return ext.wrapPlayerSheets(coreWrapped, currentItem: currentItem, currentMediaSource: currentMediaSource)
+        }
+        return coreWrapped
+    }
+}
+
+@MainActor
 public final class DonbyPlayerCompanionBox: ObservableObject {
     public private(set) var companion: (any DonbyPlayerCompanion)?
 
@@ -120,16 +348,25 @@ public final class DonbyPlayerCompanionBox: ObservableObject {
 
     public func configureIfNeeded(server: EmbyServerConfig, appState: AppState) {
         guard companion == nil else { return }
-        if let created = DonbyAppExtensionCenter.shared.plugin?.makePlayerCompanion(
+        let notify: () -> Void = { [weak self] in
+            self?.objectWillChange.send()
+        }
+        let core = UniversalWatchPartyCompanion(
             server: server,
             appState: appState,
-            notifyHost: { [weak self] in
-                self?.objectWillChange.send()
-            }
-        ) {
-            companion = created
-            objectWillChange.send()
-        }
+            notifyHost: notify
+        )
+        let ext = DonbyAppExtensionCenter.shared.plugin?.makePlayerCompanion(
+            server: server,
+            appState: appState,
+            notifyHost: notify
+        )
+        companion = CompositePlayerCompanion(
+            core: core,
+            extensionCompanion: ext,
+            notifyHost: notify
+        )
+        objectWillChange.send()
     }
 }
 
@@ -265,6 +502,22 @@ public final class DonbyAppExtensionCenter: ObservableObject {
 
     public func isActive(for server: EmbyServerConfig?) -> Bool {
         plugin?.isActive(for: server) ?? false
+    }
+
+    // MARK: - Universal <-> Extension Watch Party Mutual Exclusion (pure-Swift, zero UHD imports)
+
+    /// Set by the extension (UHD) plugin so Universal Watch Party can ask it to tear down its
+    /// own party session before Universal starts/joins a room. Must stay pure-Swift here.
+    public var onBeforeStartUniversalWatchParty: (@MainActor () async -> Void)?
+
+    /// Set by the extension (UHD) plugin to report whether ITS OWN watch-party session is live,
+    /// without this file importing anything UHD-specific.
+    public var isExtensionWatchPartyActive: (@MainActor () -> Bool)?
+
+    /// Called by the extension (UHD) side before it starts/joins its own party: tears down any
+    /// live Universal Watch Party session first, symmetrically closing the exclusion gap.
+    public func notifyBeforeStartExtensionWatchParty() async {
+        await WatchPartySessionManager.shared.leaveOrEndRoom(endForAll: false)
     }
 
     /// Single compile-time seam in the entire core app target.

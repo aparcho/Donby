@@ -148,6 +148,12 @@ public struct MainWindowView: View {
             )
             .zIndex(100)
         }
+        .overlay(alignment: .bottomLeading) {
+            WatchPartyActiveReturnBanner()
+                .padding(.horizontal, 24)
+                .padding(.bottom, 22)
+        }
+        .withWatchPartyGlobalSheets()
         .task(id: appState.isStartingPlayback) {
             if appState.isStartingPlayback {
                 showDelayedResolvePill = false
@@ -165,6 +171,7 @@ public struct MainWindowView: View {
             _ = handleBrowseEscape()
         }
         .onAppear {
+            WatchPartySessionManager.shared.bindAppState(appState)
             if let win = NSApp.windows.first(where: { !($0 is DonbyPlayerWindow) && $0.isVisible }) ?? NSApp.mainWindow {
                 appState.isWindowFullScreen = win.styleMask.contains(.fullScreen)
             }
@@ -259,6 +266,20 @@ public struct MainWindowView: View {
         return false
     }
 
+    private var watchTogetherSidebarButton: some View {
+        Button {
+            WatchPartySessionManager.shared.bindAppState(appState)
+            WatchPartySessionManager.shared.openLobby(tab: .join, server: appState.activeServer)
+        } label: {
+            DonbyToolbarCircleView(systemName: "person.2")
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .contentShape(Circle())
+        .focusable(false)
+        .help(L10n.t("watchparty.entry.watch_together", "Watch Together"))
+    }
+
     private var appSidebarView: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
@@ -270,6 +291,7 @@ public struct MainWindowView: View {
                         .padding(.top, 4)
                 }
                 Spacer()
+                watchTogetherSidebarButton
                 Button {
                     withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
                         appState.isSidebarCollapsed = true
@@ -282,50 +304,61 @@ public struct MainWindowView: View {
                 .contentShape(Circle())
                 .focusable(false)
                 .padding(.trailing, 12)
-                .padding(.top, appState.isWindowFullScreen ? 4 : 8)
             }
             .frame(height: appState.isWindowFullScreen ? 46 : 52)
 
             let visibleServers = appState.servers.filter { !appState.hideEncryptedServers || !$0.isEncrypted }
 
-            ScrollView(.vertical, showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 0) {
-                    if !visibleServers.isEmpty {
+            GeometryReader { proxy in
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        if !visibleServers.isEmpty {
+                            VStack(alignment: .leading, spacing: 3) {
+                                ForEach(visibleServers) { server in
+                                    SidebarServerItemButton(
+                                        server: server,
+                                        dragState: sidebarDragState
+                                    )
+                                }
+                            }
+                            .coordinateSpace(name: SidebarDragLayout.serverCoordinateSpace)
+                            .padding(.horizontal, 12)
+                            .padding(.top, 4)
+                            .zIndex(sidebarDragState.isAnyServerVisualActive ? 2 : 0)
+
+                            Rectangle()
+                                .fill(DonbyGlassPalette.separator(isLight: appState.isLightMode))
+                                .frame(height: 1)
+                                .padding(.horizontal, 18)
+                                .padding(.vertical, 12)
+                        }
+
                         VStack(alignment: .leading, spacing: 3) {
-                            ForEach(visibleServers) { server in
-                                SidebarServerItemButton(
-                                    server: server,
+                            ForEach(appState.orderedSidebarTabs.filter { $0 != .settings }) { tab in
+                                let isSelected = (appState.openedServerId == nil && appState.currentDetailItem == nil && appState.selectedTab == tab)
+                                SidebarTabItemButton(
+                                    tab: tab,
+                                    isSelected: isSelected,
                                     dragState: sidebarDragState
                                 )
                             }
                         }
-                        .coordinateSpace(name: SidebarDragLayout.serverCoordinateSpace)
+                        .coordinateSpace(name: SidebarDragLayout.tabCoordinateSpace)
                         .padding(.horizontal, 12)
-                        .padding(.top, 4)
-                        .zIndex(sidebarDragState.isAnyServerVisualActive ? 2 : 0)
+                        .padding(.top, visibleServers.isEmpty ? 4 : 0)
+                        .zIndex(sidebarDragState.isAnyTabVisualActive ? 2 : 0)
 
-                        Rectangle()
-                            .fill(DonbyGlassPalette.separator(isLight: appState.isLightMode))
-                            .frame(height: 1)
-                            .padding(.horizontal, 18)
-                            .padding(.vertical, 12)
-                    }
+                        Spacer(minLength: 12)
 
-                    VStack(alignment: .leading, spacing: 3) {
-                        ForEach(appState.orderedSidebarTabs) { tab in
-                            let isSelected = (appState.openedServerId == nil && appState.currentDetailItem == nil && appState.selectedTab == tab)
-                            SidebarTabItemButton(
-                                tab: tab,
-                                isSelected: isSelected,
-                                dragState: sidebarDragState
-                            )
-                        }
+                        SidebarTabItemButton(
+                            tab: .settings,
+                            isSelected: (appState.openedServerId == nil && appState.currentDetailItem == nil && appState.selectedTab == .settings),
+                            dragState: sidebarDragState
+                        )
+                        .padding(.horizontal, 12)
+                        .padding(.bottom, 16)
                     }
-                    .coordinateSpace(name: SidebarDragLayout.tabCoordinateSpace)
-                    .padding(.horizontal, 12)
-                    .padding(.top, visibleServers.isEmpty ? 4 : 0)
-                    .padding(.bottom, 16)
-                    .zIndex(sidebarDragState.isAnyTabVisualActive ? 2 : 0)
+                    .frame(minHeight: proxy.size.height, alignment: .top)
                 }
             }
         }
@@ -391,7 +424,7 @@ private struct SidebarTabItemButton: View {
                 }
             }
             .padding(.horizontal, 12)
-            .frame(height: 35)
+            .frame(height: 34)
             .background(
                 SidebarRowBackground(
                     isSelected: isSelected,
@@ -627,7 +660,7 @@ private struct SidebarServerItemButton: View {
                 }
             }
             .padding(.horizontal, 12)
-            .frame(height: 33)
+            .frame(height: 34)
             .background(
                 SidebarRowBackground(
                     isSelected: isServerOpen,

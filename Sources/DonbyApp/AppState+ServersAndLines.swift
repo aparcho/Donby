@@ -438,6 +438,14 @@ extension AppState {
             return
         }
 
+        if url.scheme?.lowercased() == "donby", url.host?.lowercased() == "watchparty" {
+            WatchPartySessionManager.shared.bindAppState(self)
+            if WatchPartySessionManager.shared.handleDeepLinkURL(url) == false {
+                showToast(L10n.t("watchparty.error.room_not_found", "Watch Party room not found or expired"), icon: "exclamationmark.triangle.fill", isError: true)
+            }
+            return
+        }
+
         if url.host?.lowercased() == "open",
            let comps = URLComponents(url: url, resolvingAgainstBaseURL: false),
            let viewName = comps.queryItems?.first(where: { $0.name == "view" })?.value {
