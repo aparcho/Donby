@@ -199,19 +199,25 @@ extension DetailView {
         return appState.isItemWatchedOfflineOrLocal(ep, localVideoPath: localPath)
     }
 
+    private func matchEpisodeId(in eps: [EmbyItem], episodeId: String?, episodeNumber: Int?) -> String? {
+        if let episodeId, let exact = eps.first(where: { $0.id == episodeId }) { return exact.id }
+        if let episodeNumber, let byNumber = eps.first(where: { $0.indexNumber == episodeNumber }) { return byNumber.id }
+        return nil
+    }
+
     private func preferredFocusEpisodeId(in eps: [EmbyItem]) -> String? {
         if (item.isEpisode || initialItem.isEpisode),
-           let exact = eps.first(where: { $0.id == initialItem.id || $0.id == item.id }) {
-            return exact.id
+           let matched = matchEpisodeId(in: eps, episodeId: initialItem.id, episodeNumber: initialItem.indexNumber ?? item.indexNumber)
+            ?? matchEpisodeId(in: eps, episodeId: item.id, episodeNumber: item.indexNumber) {
+            return matched
         }
         if preferOfflineFocus {
             let downloadedInSeason = eps.filter { DonbyDownloadManager.shared.completedEntry(for: $0.id) != nil }
-            if let unwatchedDownloaded = downloadedInSeason.first(where: { !isEpisodeWatched($0) }) {
-                return unwatchedDownloaded.id
-            }
-            if let firstDownloaded = downloadedInSeason.first {
-                return firstDownloaded.id
-            }
+            if let unwatched = downloadedInSeason.first(where: { !isEpisodeWatched($0) }) { return unwatched.id }
+            if let firstDownloaded = downloadedInSeason.first { return firstDownloaded.id }
+        }
+        if let latestInProgress = eps.last(where: { $0.resumePositionSeconds > 0 && !isEpisodeWatched($0) }) {
+            return latestInProgress.id
         }
         return eps.first(where: { !isEpisodeWatched($0) })?.id ?? eps.first?.id
     }
@@ -258,8 +264,8 @@ extension DetailView {
                !localEps.isEmpty {
                 self.selectedSeasonIndex = rSeason
                 self.episodes = localEps
-                if localEps.contains(where: { $0.id == remembered.episodeId }) {
-                    self.focusedEpisodeId = remembered.episodeId
+                if let matchedId = matchEpisodeId(in: localEps, episodeId: remembered.episodeId, episodeNumber: remembered.episodeNumber) {
+                    self.focusedEpisodeId = matchedId
                 } else if !userDidPickEpisodeLocally {
                     self.focusedEpisodeId = preferredFocusEpisodeId(in: localEps)
                 }
@@ -421,7 +427,8 @@ extension DetailView {
                 appState.rememberDetailFocusedEpisode(
                     seriesKey: sid,
                     seasonNumber: detailed.parentIndexNumber,
-                    episodeId: detailed.id
+                    episodeId: detailed.id,
+                    episodeNumber: detailed.indexNumber
                 )
                 if sid != detailFetchId {
                     activeSimilarTask?.cancel()
@@ -494,8 +501,8 @@ extension DetailView {
                     } else {
                         self.episodes = allEps
                         let remembered = appState.detailFocusedEpisode(forSeriesKey: detailSeriesKey)
-                        if let remembered, allEps.contains(where: { $0.id == remembered.episodeId }) {
-                            self.focusedEpisodeId = remembered.episodeId
+                        if let remembered, let matchedId = matchEpisodeId(in: allEps, episodeId: remembered.episodeId, episodeNumber: remembered.episodeNumber) {
+                            self.focusedEpisodeId = matchedId
                         } else if !userDidPickEpisodeLocally || !allEps.contains(where: { $0.id == focusedEpisodeId }) {
                             self.focusedEpisodeId = preferredFocusEpisodeId(in: allEps)
                         }
@@ -525,7 +532,7 @@ extension DetailView {
                 let sNum = remembered?.seasonNumber ?? item.parentIndexNumber ?? 1
                 selectedSeasonIndex = sNum
                 if let currentSeason = loadedSeasons.first(where: { ($0.indexNumber ?? 1) == sNum }) ?? loadedSeasons.first {
-                    await loadEpisodesForSeason(currentSeason, seasonNumber: sNum, preferredOverrideEpisodeId: remembered?.episodeId)
+                    await loadEpisodesForSeason(currentSeason, seasonNumber: sNum, preferredOverrideEpisodeId: remembered?.episodeId, preferredOverrideEpisodeNumber: remembered?.episodeNumber)
                 }
             } else if self.episodes.isEmpty, let err = seasonsError ?? detailError {
                 self.detailLoadError = err.localizedDescription
@@ -551,7 +558,8 @@ extension DetailView {
                     matchedSeason,
                     seasonNumber: targetSeasonNum,
                     preloadedAllEpisodes: preloadedAllEpisodes,
-                    preferredOverrideEpisodeId: remembered.episodeId
+                    preferredOverrideEpisodeId: remembered.episodeId,
+                    preferredOverrideEpisodeNumber: remembered.episodeNumber
                 )
                 return
             }
@@ -682,7 +690,8 @@ extension DetailView {
         _ season: EmbyItem,
         seasonNumber: Int? = nil,
         preloadedAllEpisodes: [EmbyItem]? = nil,
-        preferredOverrideEpisodeId: String? = nil
+        preferredOverrideEpisodeId: String? = nil,
+        preferredOverrideEpisodeNumber: Int? = nil
     ) async {
         let sNum = seasonNumber ?? season.indexNumber ?? 1
         seasonLoadGeneration &+= 1
@@ -703,8 +712,8 @@ extension DetailView {
         } else if !result.episodes.isEmpty {
             self.detailLoadError = nil
         }
-        if let ovId = preferredOverrideEpisodeId, result.episodes.contains(where: { $0.id == ovId }) {
-            self.focusedEpisodeId = ovId
+        if let matchedId = matchEpisodeId(in: result.episodes, episodeId: preferredOverrideEpisodeId, episodeNumber: preferredOverrideEpisodeNumber) {
+            self.focusedEpisodeId = matchedId
         } else if userDidPickEpisodeLocally, let curId = focusedEpisodeId, result.episodes.contains(where: { $0.id == curId }) {
             self.focusedEpisodeId = curId
         } else {

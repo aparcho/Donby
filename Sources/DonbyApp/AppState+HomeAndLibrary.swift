@@ -595,12 +595,12 @@ extension AppState {
         item.isSeries ? item.id : (item.seriesId ?? item.id)
     }
 
-    public func rememberDetailFocusedEpisode(seriesKey: String, seasonNumber: Int?, episodeId: String) {
+    public func rememberDetailFocusedEpisode(seriesKey: String, seasonNumber: Int?, episodeId: String, episodeNumber: Int? = nil) {
         guard !seriesKey.isEmpty, !episodeId.isEmpty else { return }
-        detailFocusedEpisodeMemory[seriesKey] = (seasonNumber: seasonNumber, episodeId: episodeId)
+        detailFocusedEpisodeMemory[seriesKey] = (seasonNumber: seasonNumber, episodeId: episodeId, episodeNumber: episodeNumber)
     }
 
-    public func detailFocusedEpisode(forSeriesKey seriesKey: String) -> (seasonNumber: Int?, episodeId: String)? {
+    public func detailFocusedEpisode(forSeriesKey seriesKey: String) -> (seasonNumber: Int?, episodeId: String, episodeNumber: Int?)? {
         detailFocusedEpisodeMemory[seriesKey]
     }
 
@@ -608,7 +608,7 @@ extension AppState {
         let key = Self.detailSeriesKey(for: item)
         let hasActiveSeriesDetail = detailStack.contains { Self.detailSeriesKey(for: $0) == key }
         guard hasActiveSeriesDetail, item.isEpisode else { return }
-        detailFocusedEpisodeMemory[key] = (seasonNumber: item.parentIndexNumber, episodeId: item.id)
+        detailFocusedEpisodeMemory[key] = (seasonNumber: item.parentIndexNumber, episodeId: item.id, episodeNumber: item.indexNumber)
     }
 
     private func cachedSeriesItem(withId seriesId: String) -> EmbyItem? {

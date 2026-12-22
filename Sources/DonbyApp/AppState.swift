@@ -121,7 +121,7 @@ public final class AppState: ObservableObject {
     var pendingPlaybackTimestamp: TimeInterval = 0
     var lastCompletedPlaybackKey: String? = nil
     var lastCompletedPlaybackTimestamp: TimeInterval = 0
-    var detailFocusedEpisodeMemory: [String: (seasonNumber: Int?, episodeId: String)] = [:]
+    var detailFocusedEpisodeMemory: [String: (seasonNumber: Int?, episodeId: String, episodeNumber: Int?)] = [:]
     var detailServerIdBySeriesKey: [String: UUID] = [:]
 
     @Published public var isLoadingHome: Bool = false

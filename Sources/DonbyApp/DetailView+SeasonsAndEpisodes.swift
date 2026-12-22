@@ -92,11 +92,11 @@ extension DetailView {
                         .padding(.horizontal, 28)
                         .padding(.vertical, 14)
                     }
-                    .frame(height: 214)
+                    .frame(height: 222)
                 } else if let errMsg = detailLoadError {
                     detailErrorBanner(message: errMsg)
                         .padding(.horizontal, 28)
-                        .frame(minHeight: 214, alignment: .center)
+                        .frame(minHeight: 222, alignment: .center)
                 } else {
                     HStack(spacing: 12) {
                         Text(L10n.t("detail.episodes.label.004", "暂无分季剧集"))
@@ -117,7 +117,7 @@ extension DetailView {
                         .buttonStyle(.plain)
                     }
                     .padding(.horizontal, 28)
-                    .frame(height: 214, alignment: .leading)
+                    .frame(height: 222, alignment: .leading)
                 }
             } else {
                 let statusMap = buildEpisodeStatusMap(for: episodes)
@@ -134,6 +134,7 @@ extension DetailView {
                         .padding(.horizontal, 28)
                         .padding(.vertical, 14)
                     }
+                    .frame(height: 222)
 
                     // Floating < and > glass buttons on the carousel
                     HStack {
@@ -220,7 +221,8 @@ extension DetailView {
         appState.rememberDetailFocusedEpisode(
             seriesKey: detailSeriesKey,
             seasonNumber: nextEp.parentIndexNumber ?? selectedSeasonIndex,
-            episodeId: nextEp.id
+            episodeId: nextEp.id,
+            episodeNumber: nextEp.indexNumber
         )
     }
 
@@ -394,7 +396,8 @@ extension DetailView {
                 appState.rememberDetailFocusedEpisode(
                     seriesKey: detailSeriesKey,
                     seasonNumber: ep.parentIndexNumber ?? selectedSeasonIndex,
-                    episodeId: ep.id
+                    episodeId: ep.id,
+                    episodeNumber: ep.indexNumber
                 )
                 let targetEp = ((ep.seriesName == nil || ep.seriesName!.isEmpty) ? ep.withSeriesName(item.name) : ep).withOriginalTitleFallback(item.originalTitle)
                 let targetServer = effectiveDetailServer
@@ -416,7 +419,8 @@ extension DetailView {
                     appState.rememberDetailFocusedEpisode(
                         seriesKey: detailSeriesKey,
                         seasonNumber: ep.parentIndexNumber ?? selectedSeasonIndex,
-                        episodeId: ep.id
+                        episodeId: ep.id,
+                        episodeNumber: ep.indexNumber
                     )
                     let targetEp = ((ep.seriesName == nil || ep.seriesName!.isEmpty) ? ep.withSeriesName(item.name) : ep).withOriginalTitleFallback(item.originalTitle)
                     let targetServer = effectiveDetailServer

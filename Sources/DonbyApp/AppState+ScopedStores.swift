@@ -389,7 +389,7 @@ extension AppState {
             detailServerIdBySeriesKey[key] = sid
         }
         if item.isEpisode {
-            detailFocusedEpisodeMemory[key] = (seasonNumber: item.parentIndexNumber, episodeId: item.id)
+            detailFocusedEpisodeMemory[key] = (seasonNumber: item.parentIndexNumber, episodeId: item.id, episodeNumber: item.indexNumber)
         } else {
             detailFocusedEpisodeMemory.removeValue(forKey: key)
         }
