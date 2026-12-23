@@ -534,6 +534,9 @@ struct NetworkPlaybackAndDownloadTests {
         #expect(embyURL.path == "/emby/Items/100/Images/Primary")
         #expect(jfURL.path == "/Items/100/Images/Primary")
         #expect(!EmbyClient.shared.standardUserAgent.contains("UHDNow"))
+        #expect(EmbyClient.shared.clientName == "Lenna")
+        #expect(EmbyClient.shared.standardUserAgent.hasPrefix("Lenna/"))
+        #expect(EmbyClient.shared.buildAuthorizationHeader().contains("Client=\"Lenna\""))
     }
 
     @Test func serverDisplayTitlesPreferServerNameInSidebarAndResolveServerNames() {

@@ -540,6 +540,9 @@ extension EmbyClient {
             if headers["X-Emby-Token"] == nil {
                 headers["X-Emby-Token"] = server.accessToken
             }
+            if headers["X-Emby-Client"] == nil {
+                headers["X-Emby-Client"] = clientName
+            }
         }
 
         var resolvedURL = initialURL
