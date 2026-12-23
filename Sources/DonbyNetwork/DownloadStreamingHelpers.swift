@@ -331,6 +331,7 @@ internal final class DownloadRangeStreamDelegate: NSObject, URLSessionDataDelega
                 sanitized.setValue(nil, forHTTPHeaderField: "Authorization")
                 sanitized.setValue(nil, forHTTPHeaderField: "X-Emby-Authorization")
                 sanitized.setValue(nil, forHTTPHeaderField: "X-Emby-Token")
+                sanitized.setValue(nil, forHTTPHeaderField: "X-Emby-Client")
             }
             onRedirect?(targetURL)
         }

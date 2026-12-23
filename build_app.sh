@@ -37,9 +37,14 @@ fi
 
 BUILD_CONFIG="${DONBY_BUILD_CONFIG:-release}"
 BUILD_SYS_ARGS=()
-if swift build --help 2>/dev/null | grep -q -- '--build-system'; then
+SWIFT_BUILD_HELP="$(swift build --help 2>/dev/null || true)"
+if printf '%s' "$SWIFT_BUILD_HELP" | grep -q -- '--build-system'; then
     DEFAULT_BUILD_SYSTEM="native"
-    if grep -q "SwiftUIMacros" "${SDK_PATH}/System/Library/Frameworks/SwiftUICore.framework/Versions/A/Modules/SwiftUICore.swiftmodule/"*.swiftinterface 2>/dev/null; then
+    # swiftbuild is only a valid --build-system value on newer toolchains
+    # (e.g. Xcode 16.4 / Swift 6.2 accepts only native/next/xcode), so only
+    # select it when this toolchain actually advertises it.
+    if printf '%s' "$SWIFT_BUILD_HELP" | grep -qw "swiftbuild" && \
+       grep -q "SwiftUIMacros" "${SDK_PATH}/System/Library/Frameworks/SwiftUICore.framework/Versions/A/Modules/SwiftUICore.swiftmodule/"*.swiftinterface 2>/dev/null; then
         DEFAULT_BUILD_SYSTEM="swiftbuild"
     fi
     BUILD_SYS_ARGS=(--build-system "${DONBY_BUILD_SYSTEM:-$DEFAULT_BUILD_SYSTEM}")
@@ -100,7 +105,7 @@ if [ -d "$LOCALIZATIONS_SRC" ]; then
     done
 fi
 
-APP_VERSION="${DONBY_VERSION:-2.2.30}"
+APP_VERSION="${DONBY_VERSION:-2.2.31}"
 BUILD_NUMBER="${DONBY_BUILD_NUMBER:-$(date -u +%Y%m%d%H%M)}"
 MIN_MACOS="${DONBY_MIN_MACOS:-13.0}"
 

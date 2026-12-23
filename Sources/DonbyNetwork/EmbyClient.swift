@@ -62,7 +62,7 @@ public final class EmbyClient: Sendable {
         }
     }
 
-    public let clientName = "Donby"
+    public let clientName = "Lenna"
     public var appVersion: String {
         DonbyAppInfo.version
     }
@@ -72,7 +72,7 @@ public final class EmbyClient: Sendable {
     let noRedirectSession: URLSession
     let deviceProfilePayloadData: Data?
 
-    public var standardUserAgent: String { "Donby/\(appVersion) (macOS)" }
+    public var standardUserAgent: String { "Lenna/\(appVersion) (macOS)" }
 
     func apiPrefix(for serverType: ServerType) -> String {
         serverType == .jellyfin ? "" : "/emby"
@@ -103,7 +103,7 @@ public final class EmbyClient: Sendable {
 
         let profilePayload: [String: Any] = [
             "DeviceProfile": [
-                "Name": "Donby-Mac-DirectPlay",
+                "Name": "Lenna-Mac-DirectPlay",
                 "MaxStreamingBitrate": 200_000_000,
                 "MaxStaticBitrate": 200_000_000,
                 "DirectPlayProfiles": [
@@ -206,6 +206,7 @@ public final class EmbyClient: Sendable {
         let authHeader = buildAuthorizationHeader(userId: userId, token: token)
         req.setValue(authHeader, forHTTPHeaderField: "X-Emby-Authorization")
         req.setValue(authHeader, forHTTPHeaderField: "Authorization")
+        req.setValue(clientName, forHTTPHeaderField: "X-Emby-Client")
         if !token.isEmpty {
             req.setValue(token, forHTTPHeaderField: "X-Emby-Token")
         }

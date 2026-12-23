@@ -8,8 +8,7 @@ public actor JellyfinSyncPlayClient: WatchPartyTransport {
     private let server: EmbyServerConfig
     private let deviceId: String
     private let session: URLSession
-    private let encoder = JSONEncoder()
-    private let decoder = JSONDecoder()
+    private let encoder = JSONEncoder(); private let decoder = JSONDecoder()
 
     private var connectionState: WatchPartyConnectionState = .disconnected
     private var webSocketTask: URLSessionWebSocketTask?
@@ -301,6 +300,7 @@ public actor JellyfinSyncPlayClient: WatchPartyTransport {
         let authHeader = EmbyClient.shared.buildAuthorizationHeader(userId: server.userId, token: server.accessToken)
         req.setValue(authHeader, forHTTPHeaderField: "X-Emby-Authorization")
         req.setValue(authHeader, forHTTPHeaderField: "Authorization")
+        req.setValue(EmbyClient.shared.clientName, forHTTPHeaderField: "X-Emby-Client")
         if !server.accessToken.isEmpty {
             req.setValue(server.accessToken, forHTTPHeaderField: "X-Emby-Token")
         }
@@ -713,6 +713,7 @@ public actor JellyfinSyncPlayClient: WatchPartyTransport {
         let authHeader = EmbyClient.shared.buildAuthorizationHeader(userId: server.userId, token: server.accessToken)
         req.setValue(authHeader, forHTTPHeaderField: "X-Emby-Authorization")
         req.setValue(authHeader, forHTTPHeaderField: "Authorization")
+        req.setValue(EmbyClient.shared.clientName, forHTTPHeaderField: "X-Emby-Client")
         if !server.accessToken.isEmpty {
             req.setValue(server.accessToken, forHTTPHeaderField: "X-Emby-Token")
         }
