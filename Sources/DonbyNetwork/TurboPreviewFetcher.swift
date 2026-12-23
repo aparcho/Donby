@@ -107,7 +107,6 @@ extension TurboStreamByteHandle {
                 req.setValue(nil, forHTTPHeaderField: "Authorization")
                 req.setValue(nil, forHTTPHeaderField: "X-Emby-Authorization")
                 req.setValue(nil, forHTTPHeaderField: "X-Emby-Token")
-                req.setValue(nil, forHTTPHeaderField: "X-Emby-Client")
             }
             completionHandler(req)
         }

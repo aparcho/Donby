@@ -335,7 +335,6 @@ extension EmbyClient {
                 req.setValue(server.accessToken, forHTTPHeaderField: "X-Emby-Token")
                 req.setValue(authHeader, forHTTPHeaderField: "X-Emby-Authorization")
                 req.setValue(authHeader, forHTTPHeaderField: "Authorization")
-                req.setValue(clientName, forHTTPHeaderField: "X-Emby-Client")
             }
         }
         return req

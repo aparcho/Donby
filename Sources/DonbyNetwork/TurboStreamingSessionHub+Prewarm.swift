@@ -215,7 +215,7 @@ extension TurboStreamingSessionHub {
             req.setValue(v, forHTTPHeaderField: k)
         }
         if req.value(forHTTPHeaderField: "User-Agent") == nil {
-            req.setValue("Lenna/\(DonbyAppInfo.version) (macOS)", forHTTPHeaderField: "User-Agent")
+            req.setValue("Donby/\(DonbyAppInfo.version) (macOS)", forHTTPHeaderField: "User-Agent")
         }
         let request = req
         // Hop off the caller (it may hold `lock`), then create the task under `lock` only if the lane still owns

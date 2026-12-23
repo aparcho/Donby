@@ -428,7 +428,6 @@ internal final class TurboStreamingSessionHub: NSObject, URLSessionDataDelegate,
                 sanitizedRequest.setValue(nil, forHTTPHeaderField: "Authorization")
                 sanitizedRequest.setValue(nil, forHTTPHeaderField: "X-Emby-Authorization")
                 sanitizedRequest.setValue(nil, forHTTPHeaderField: "X-Emby-Token")
-                sanitizedRequest.setValue(nil, forHTTPHeaderField: "X-Emby-Client")
                 authStripped = hadAuth
             }
             if chunkIdx == 0 && hopNumber <= 5 {
@@ -734,11 +733,11 @@ internal final class TurboStreamingSessionHub: NSObject, URLSessionDataDelegate,
         let sameOrigin = (url.host?.lowercased() == originHost?.lowercased())
         for (k, v) in headers {
             let lowerKey = k.lowercased()
-            if !sameOrigin && (lowerKey == "authorization" || lowerKey == "x-emby-authorization" || lowerKey == "x-emby-token" || lowerKey == "x-emby-client") { continue }
+            if !sameOrigin && (lowerKey == "authorization" || lowerKey == "x-emby-authorization" || lowerKey == "x-emby-token") { continue }
             req.setValue(v, forHTTPHeaderField: k)
         }
         if req.value(forHTTPHeaderField: "User-Agent") == nil {
-            req.setValue("Lenna/\(DonbyAppInfo.version) (macOS)", forHTTPHeaderField: "User-Agent")
+            req.setValue("Donby/\(DonbyAppInfo.version) (macOS)", forHTTPHeaderField: "User-Agent")
         }
         req.setValue("bytes=\(startByte)-\(endByte)", forHTTPHeaderField: "Range")
         return req
