@@ -78,9 +78,13 @@
 "color.level.low" = "낮음";
 "color.level.medium" = "중간";
 "color.level.off" = "끔";
+"color.look.anime" = "애니 선명";
+"color.look.bright" = "밝고 선명하게";
 "color.look.bwFilm" = "흑백 필름";
+"color.look.cinemaWarm" = "시네마 비비드";
 "color.look.highContrastBW" = "고대비 흑백";
 "color.look.original" = "원본 매핑";
+"color.look.vivid" = "선명하고 생생하게";
 "color.mode.auto" = "자동";
 "color.summary.boost" = "향상(%@)";
 "color.texture.filmGrain" = "필름 그레인";
@@ -847,7 +851,7 @@
 "player.menu.skip.section" = "오프닝·엔딩 및 시즌별 기억";
 "player.menu.skip.set_intro_end" = "현재 위치를 이번 시즌 오프닝 끝으로 설정";
 "player.menu.skip.set_outro_start" = "현재 위치를 이번 시즌 엔딩 시작으로 설정";
-"player.menu.speed.item" = "%.2gx 속도";
+"player.menu.speed.item" = "%.3gx 속도";
 "player.menu.speed.title" = "재생 속도 선택";
 "player.menu.toggle_fullscreen" = "전체 화면 전환 (F)";
 "player.menu.view_logs" = "실행 로그 보기 (L)";
@@ -1031,7 +1035,6 @@
 "server.toggle.013" = "서버 아이콘 표시";
 "server.toggle.014" = "시청 시간 표시";
 "server.toggle.015" = "검색 필드 표시";
-"server.toggle.016" = "카드 글로우 효과";
 "server.type.feiniu.full" = "Feiniu Video (fnOS)";
 "server.type.feiniu.short" = "Feiniu Video";
 "server.type.uhdNative" = "UHDNow 네이티브 API";
@@ -1077,7 +1080,6 @@
 "settings.label.014" = "기본 폴더";
 "settings.label.015" = "'파일' 페이지 진입 시 기본으로 열리는 폴더";
 "settings.label.017" = "모양";
-"settings.label.018" = "강조 색상";
 "settings.label.019" = "인터페이스 및 표시";
 "settings.label.026" = "VideoToolbox 하드웨어 가속으로 HEVC / H.264 동영상을 디코딩합니다";
 "settings.label.027" = "기본 우선 버전";
@@ -1152,9 +1154,9 @@
 "settings.toast.072" = "임시 캐시를 지웠습니다";
 "settings.toast.084" = "이미지 및 메타데이터 캐시를 지웠습니다";
 "settings.toggle.020" = "기본적으로 사이드바 접기";
-"settings.toggle.021" = "반투명 인터페이스 재질";
 "settings.toggle.022" = "카드에 평점 표시";
 "settings.toggle.023" = "미디어 사양 통계 표시";
+"settings.toggle.shelfScrollButtons" = "목록 좌우 스크롤 버튼";
 "settings.toggle.025" = "하드웨어 디코딩 사용";
 "settings.toggle.031" = "재생 화면에 남은 시간 표시";
 "settings.toggle.037" = "오프닝·엔딩 자동 건너뛰기";
@@ -1294,18 +1296,11 @@
 "tab.search" = "검색";
 "tab.servers" = "서버";
 "tab.settings" = "설정";
-"theme.accent.appleMusicRed" = "클래식 뮤직 레드";
-"theme.accent.blue" = "클래식 블루";
-"theme.accent.cyan" = "오로라 시안";
-"theme.accent.green" = "에메랄드 그린";
-"theme.accent.indigo" = "딥 스페이스 인디고";
-"theme.accent.monochrome" = "미니멀 흑백";
-"theme.accent.orange" = "비비드 오렌지";
-"theme.accent.pink" = "벚꽃 핑크";
-"theme.accent.purple" = "네온 퍼플";
-"theme.appearance.auto" = "시스템 설정 따르기";
-"theme.appearance.dark" = "다크 모드";
-"theme.appearance.light" = "라이트 모드 (기본값)";
+"theme.appearance.auto" = "시스템";
+"theme.appearance.dark" = "다크";
+"theme.appearance.darkFrosted" = "다크 프로스트";
+"theme.appearance.light" = "라이트";
+"theme.appearance.lightFrosted" = "라이트 프로스트";
 "time.ago.days" = "%@일 전";
 "time.ago.hours" = "%@시간 전";
 "time.ago.justWatched" = "방금 시청함";
@@ -1791,9 +1786,8 @@
 "player.sdrToHdr.vivid" = "선명하게";
 "player.superFrame.title" = "슈퍼 프레임";
 "player.superFrame.off" = "끄기";
-"player.superFrame.low" = "부드럽게";
-"player.superFrame.medium" = "표준";
-"player.superFrame.high" = "울트라";
+"player.superFrame.fps60" = "60 fps";
+"player.superFrame.fps120" = "120 fps";
 "player.superFrame.unavailable" = "현재 GPU 또는 발열 상태에서는 사용할 수 없습니다";
 "player.enhancement.section" = "화질 향상";
 
@@ -1808,3 +1802,45 @@
 "player.statsHud.status.active" = "활성";
 "player.statsHud.status.bypassed" = "우회됨";
 "player.statsHud.status.off" = "꺼짐";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "옵티컬 플로우 슈퍼 프레임";
+"player.superFrame.engine.aiRIFE" = "AI 슈퍼 프레임 (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "AI 슈퍼 프레임 (모델 다운로드 필요...)";
+"player.superFrame.engine.aiUnsupported" = "AI 슈퍼 프레임 (지원되지 않음)";
+"player.superFrame.targetFPS" = "목표 프레임 속도";
+"player.superFrame.status.downloading" = "AI 모델 다운로드 중 (%d%% · 옵티컬 플로우 사용 중)";
+"player.superFrame.status.verifying" = "AI 모델 검증 중 (옵티컬 플로우 사용 중)";
+"player.superFrame.status.downloadFailed" = "AI 모델 다운로드 실패 (옵티컬 플로우 사용 중)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "이 기기는 AI를 지원하지 않아 옵티컬 플로우를 자동 사용합니다";
+"player.superFrame.action.cancelDownload" = "모델 다운로드 취소";
+"player.superFrame.summary.ai" = "AI 슈퍼 프레임 · %@";
+"player.superFrame.summary.optical" = "옵티컬 플로우 · %@";
+"player.superFrame.summary.opticalFallback" = "옵티컬 플로우 · %@";
+"player.statsHud.superFrameEngine" = "보간 엔진";
+"player.statsHud.rifeInferenceMs" = "RIFE 추론 시간";
+"player.statsHud.rifeFallback" = "AI 폴백 사유";
+
+/* Super Resolution (MetalFX / Anime4K) */
+"player.superResolution.title" = "초해상도";
+"player.superResolution.off" = "끄기";
+"player.superResolution.engine.metalFX" = "Apple MetalFX";
+"player.superResolution.engine.metalFXUnsupported" = "Apple MetalFX (지원되지 않음)";
+"player.superResolution.engine.anime4K" = "Anime4K";
+"player.superResolution.engine.anime4KUnsupported" = "Anime4K (지원되지 않음)";
+"player.superResolution.anime4K.presetSection" = "Anime4K 모드";
+"player.superResolution.anime4K.modeA" = "모드 A (선명 복원)";
+"player.superResolution.anime4K.modeB" = "모드 B (부드러운 균형)";
+"player.superResolution.anime4K.modeC" = "모드 C (노이즈 제거 업스케일)";
+"player.superResolution.anime4K.modeA.short" = "모드 A";
+"player.superResolution.anime4K.modeB.short" = "모드 B";
+"player.superResolution.anime4K.modeC.short" = "모드 C";
+"player.superResolution.status.metalFXUnsupported" = "이 기기에서는 MetalFX가 지원되지 않으며 Anime4K를 사용할 수 있습니다";
+"player.superResolution.unavailable" = "현재 GPU 또는 전원 상태에서는 초해상도를 사용할 수 없습니다";
+"player.superResolution.summary.metalFX" = "MetalFX";
+"player.superResolution.summary.anime4K" = "Anime4K · %@";
+"player.statsHud.section.superResolution" = "초해상도 (SR)";
+"player.statsHud.srEngine" = "업스케일러";
+"player.statsHud.srOutput" = "출력 해상도";
+"player.statsHud.srGpuMs" = "SR GPU 시간";
+"player.statsHud.srMemory" = "SR 텍스처 메모리";

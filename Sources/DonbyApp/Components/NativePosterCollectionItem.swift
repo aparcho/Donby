@@ -35,7 +35,7 @@ final class NativePosterCollectionItem: NSCollectionViewItem, HoverableCollectio
     private var lastTitle: String?
     private var lastSubtitle: String?
     private var lastTextWidth: CGFloat = 0
-    private var lastIsLightMode: Bool?
+    private var lastSurfaceStyle: DonbySurfaceStyle?
     private var lastLaidOutWidth: CGFloat = -1
     private var needsCardLayout = true
     private var pendingTextKey: String?
@@ -181,7 +181,13 @@ final class NativePosterCollectionItem: NSCollectionViewItem, HoverableCollectio
             }
             return
         }
-        let sameImageSource = (currentItem?.id == item.id && currentAppearance?.server?.activeBaseURL == appearance.server?.activeBaseURL)
+        let sameImageSource = (
+            currentItem?.id == item.id &&
+            currentItem?.uhdPosterURL == item.uhdPosterURL &&
+            currentItem?.uhdThumbURL == item.uhdThumbURL &&
+            currentItem?.uhdBackdropURL == item.uhdBackdropURL &&
+            currentAppearance?.server?.activeBaseURL == appearance.server?.activeBaseURL
+        )
         currentItem = item
         currentAppearance = appearance
         let widthChanged = abs(currentCardWidth - cardWidth) > 0.5
@@ -196,14 +202,16 @@ final class NativePosterCollectionItem: NSCollectionViewItem, HoverableCollectio
         CATransaction.begin()
         CATransaction.setDisableActions(true)
 
-        if lastIsLightMode != appearance.isLightMode {
-            cardContainerLayer.backgroundColor = NativeCardLayerCache.cardPlaceholderCGColor(isLight: appearance.isLightMode)
+        let surfaceStyle = appearance.surfaceStyle
+        if lastSurfaceStyle != surfaceStyle {
+            cardContainerLayer.backgroundColor = NativeCardLayerCache.cardPlaceholderCGColor(for: surfaceStyle)
             placeholderIconLayer.contents = NativeCardLayerCache.filmPlaceholderImage(isLight: appearance.isLightMode)
-            textBlockLayer.backgroundColor = NativeCardLayerCache.canvasCGColor(isLight: appearance.isLightMode)
+            textBlockLayer.isOpaque = !surfaceStyle.isFrosted
+            textBlockLayer.backgroundColor = NativeCardLayerCache.canvasCGColor(for: surfaceStyle)
         }
 
         let subtitleText = item.displaySubtitle.isEmpty ? (item.isSeries ? L10n.t("home.poster.text.002", "剧集") : L10n.t("home.poster.text.001", "电影")) : item.displaySubtitle
-        if lastTitle != item.name || lastSubtitle != subtitleText || abs(lastTextWidth - cardWidth) > 0.5 || textBlockLayer.contents == nil || lastIsLightMode != appearance.isLightMode {
+        if lastTitle != item.name || lastSubtitle != subtitleText || abs(lastTextWidth - cardWidth) > 0.5 || textBlockLayer.contents == nil || lastSurfaceStyle != surfaceStyle {
             lastTitle = item.name
             lastSubtitle = subtitleText
             lastTextWidth = cardWidth
@@ -211,7 +219,7 @@ final class NativePosterCollectionItem: NSCollectionViewItem, HoverableCollectio
                 title: item.name,
                 subtitle: subtitleText,
                 width: cardWidth,
-                isLightMode: appearance.isLightMode
+                surfaceStyle: surfaceStyle
             ) {
                 pendingTextKey = nil
                 textBlockLayer.contents = cachedText
@@ -220,7 +228,7 @@ final class NativePosterCollectionItem: NSCollectionViewItem, HoverableCollectio
                     title: item.name,
                     subtitle: subtitleText,
                     width: cardWidth,
-                    isLightMode: appearance.isLightMode
+                    surfaceStyle: surfaceStyle
                 )
                 pendingTextKey = reqKey
                 textBlockLayer.contents = nil
@@ -229,7 +237,7 @@ final class NativePosterCollectionItem: NSCollectionViewItem, HoverableCollectio
                     title: item.name,
                     subtitle: subtitleText,
                     width: cardWidth,
-                    isLightMode: appearance.isLightMode
+                    surfaceStyle: surfaceStyle
                 ) { [weak self] cg in
                     guard let self,
                           self.currentItem?.id == targetId,
@@ -244,11 +252,11 @@ final class NativePosterCollectionItem: NSCollectionViewItem, HoverableCollectio
                     title: item.name,
                     subtitle: subtitleText,
                     width: cardWidth,
-                    isLightMode: appearance.isLightMode
+                    surfaceStyle: surfaceStyle
                 )
             }
         }
-        lastIsLightMode = appearance.isLightMode
+        lastSurfaceStyle = surfaceStyle
 
         resBadgeLayer.isHidden = true
 
@@ -446,8 +454,9 @@ final class NativePosterCollectionItem: NSCollectionViewItem, HoverableCollectio
             favoriteIconLayer.frame = CGRect(x: width - 7 - 14, y: posterHeight - bottomInset - 14, width: 14, height: 14)
         }
 
-        playLayer.frame = CGRect(x: (width - 40) * 0.5, y: (posterHeight - 40) * 0.5, width: 40, height: 40)
-        textBlockLayer.frame = CGRect(x: 0, y: posterHeight + 6.0, width: width, height: 35.0)
+        playLayer.frame = CGRect(x: ((width - 40) * 0.5).rounded(), y: ((posterHeight - 40) * 0.5).rounded(), width: 40, height: 40)
+        let exactTextW = CGFloat(CardTextBitmapCache.exactPixelWidth(width))
+        textBlockLayer.frame = CGRect(x: 0, y: posterHeight + 6.0, width: exactTextW, height: 35.0)
 
         CATransaction.commit()
     }

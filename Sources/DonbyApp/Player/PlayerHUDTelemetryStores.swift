@@ -157,6 +157,7 @@ final class PlayerTelemetryBox {
     var duration: Double { clock.duration }
     var displayDownloadSpeedMBs: Double { speed.displayDownloadSpeedMBs }
     var kernelStats: DKRuntimeStats { mediaStats.kernelStats }
+    var playbackRate: Double = 1.0
 
     func updateCurrentTime(_ value: Double, force: Bool = false, syncLegacy: Bool = false) {
         clock.updateCurrentTime(value, force: force)
@@ -312,6 +313,7 @@ final class PlayerDetailedStatsHUDStore: ObservableObject {
         bitrateMbps = stats.video_bitrate_mbps
         bufferedAheadSec = telemetryBox.bufferedAheadSeconds
         wireSpeedMBs = wireSpeed?.displayDownloadSpeedMBs ?? telemetryBox.displayDownloadSpeedMBs
+        playbackRate = telemetryBox.playbackRate
     }
 
     var itmDisplayActive: Bool {
@@ -336,6 +338,48 @@ final class PlayerDetailedStatsHUDStore: ObservableObject {
         return superFrameDisplayActive ? L10n.t("player.statsHud.status.active", "ACTIVE") : L10n.t("player.statsHud.status.off", "OFF")
     }
 
+    var superFrameEngineText: String {
+        if let active = renderSnapshot.superFrameActiveEngine {
+            if renderSnapshot.superFrameRequestedEngine == .aiRIFE && active == .opticalFlow {
+                return "\(active.displayLabel) (fallback)"
+            }
+            return active.displayLabel
+        }
+        if renderSnapshot.superFrameRequestedMode == .off {
+            return L10n.t("player.statsHud.status.off", "OFF")
+        }
+        if renderSnapshot.superFrameRequestedEngine == .aiRIFE && renderSnapshot.rifeFallbackReason != nil {
+            return "\(DKSuperFrameEngineKind.opticalFlow.displayLabel) (fallback)"
+        }
+        return renderSnapshot.superFrameRequestedEngine.displayLabel
+    }
+
+    var superFrameEngineColor: Color {
+        if superFrameDisplayActive && renderSnapshot.superFrameActiveEngine == .aiRIFE {
+            return .green
+        }
+        if renderSnapshot.rifeFallbackReason != nil
+            || (renderSnapshot.superFrameRequestedEngine == .aiRIFE && renderSnapshot.superFrameActiveEngine == .opticalFlow) {
+            return .orange
+        }
+        return .white.opacity(0.92)
+    }
+
+    var showRIFEInferenceRow: Bool {
+        renderSnapshot.rifeModelCompiled || renderSnapshot.rifeLastInferenceMs > 0
+    }
+
+    var rifeInferenceMsLabel: String {
+        renderSnapshot.rifeLastInferenceMs > 0
+            ? String(format: "%.2f ms", renderSnapshot.rifeLastInferenceMs)
+            : "–"
+    }
+
+    var rifeFallbackReasonText: String? {
+        guard let reason = renderSnapshot.rifeFallbackReason, !reason.isEmpty else { return nil }
+        return reason
+    }
+
     /// Never prints a fallback/neutral reading as if it were live -- switches directly
     /// on the snapshot producer's enum, no re-derivation from render-path heuristics.
     var sceneLuminanceLabel: String {
@@ -355,8 +399,47 @@ final class PlayerDetailedStatsHUDStore: ObservableObject {
         renderSnapshot.wantsEDR ? String(format: "%.2fx", renderSnapshot.edrHeadroom) : "1.00x (SDR)"
     }
 
+    var superResolutionDisplayActive: Bool {
+        renderSnapshot.superResolutionActuallyActive && renderSnapshot.superResolutionBypassReason == nil
+    }
+
+    var superResolutionRequestedText: String {
+        switch renderSnapshot.superResolutionRequestedMode {
+        case .off:
+            return "off"
+        case .metalFX:
+            return "Apple MetalFX"
+        case .anime4K:
+            return "Anime4K (\(renderSnapshot.superResolutionAnime4KPreset.displayLabel))"
+        }
+    }
+
+    var superResolutionStatusText: String {
+        if let reason = renderSnapshot.superResolutionBypassReason {
+            return "\(L10n.t("player.statsHud.status.bypassed", "BYPASSED")) (\(reason.rawValue))"
+        }
+        return superResolutionDisplayActive ? L10n.t("player.statsHud.status.active", "ACTIVE") : L10n.t("player.statsHud.status.off", "OFF")
+    }
+
+    var superResolutionOutputText: String {
+        guard renderSnapshot.superResolutionOutputWidth > 0, renderSnapshot.superResolutionOutputHeight > 0 else {
+            return "\u{2014}"
+        }
+        return "\(renderSnapshot.sourceWidth)x\(renderSnapshot.sourceHeight) -> \(renderSnapshot.superResolutionOutputWidth)x\(renderSnapshot.superResolutionOutputHeight)"
+    }
+
+    var superResolutionGpuMsLabel: String {
+        renderSnapshot.superResolutionLastGpuMs > 0
+            ? String(format: "%.2f ms", renderSnapshot.superResolutionLastGpuMs)
+            : "\u{2014}"
+    }
+
+    var superResolutionMemoryLabel: String {
+        String(format: "%.1f MB", Double(renderSnapshot.superResolutionTextureBytes) / 1_048_576.0)
+    }
+
     var overallHealthColor: Color {
-        if itmDisplayActive || superFrameDisplayActive { return .green }
+        if itmDisplayActive || superFrameDisplayActive || superResolutionDisplayActive { return .green }
         return .white.opacity(0.4)
     }
 }

@@ -78,9 +78,13 @@
 "color.level.low" = "Нізкі";
 "color.level.medium" = "Сярэдні";
 "color.level.off" = "Выкл.";
+"color.look.anime" = "Анімэ насычаны";
+"color.look.bright" = "Яркі і чысты";
 "color.look.bwFilm" = "Ч/б плёнка";
+"color.look.cinemaWarm" = "Кіно насычаны";
 "color.look.highContrastBW" = "Кантрасны ч/б";
 "color.look.original" = "Арыгінал";
+"color.look.vivid" = "Насычаны";
 "color.mode.auto" = "Аўта";
 "color.summary.boost" = "Узмацненне (%@)";
 "color.texture.filmGrain" = "Плёначнае зерне";
@@ -847,7 +851,7 @@
 "player.menu.skip.section" = "Застаўка, цітры і памяць сезона";
 "player.menu.skip.set_intro_end" = "Канец застаўкі сезона тут";
 "player.menu.skip.set_outro_start" = "Пачатак цітраў сезона тут";
-"player.menu.speed.item" = "%.2gx";
+"player.menu.speed.item" = "%.3gx";
 "player.menu.speed.title" = "Хуткасць прайгравання";
 "player.menu.toggle_fullscreen" = "Поўнаэкранны рэжым (F)";
 "player.menu.view_logs" = "Журнал працы (L)";
@@ -1031,7 +1035,6 @@
 "server.toggle.013" = "Значок сервера";
 "server.toggle.014" = "Час прагляду";
 "server.toggle.015" = "Поле пошуку";
-"server.toggle.016" = "Свячэнне карткі";
 "server.type.feiniu.full" = "fnOS Video (fnOS)";
 "server.type.feiniu.short" = "fnOS Video";
 "server.type.uhdNative" = "UHDNow · уласны API";
@@ -1077,7 +1080,6 @@
 "settings.label.014" = "Прадвызначаная тэчка";
 "settings.label.015" = "Тэчка, што адкрываецца ў раздзеле «Файлы»";
 "settings.label.017" = "Выгляд";
-"settings.label.018" = "Акцэнтны колер";
 "settings.label.019" = "Інтэрфейс і адлюстраванне";
 "settings.label.026" = "Апаратнае дэкадаванне HEVC / H.264 праз VideoToolbox";
 "settings.label.027" = "Прыярытэтная версія";
@@ -1152,9 +1154,9 @@
 "settings.toast.072" = "Часовы кэш ачышчаны";
 "settings.toast.084" = "Кэш выяў і метаданых ачышчаны";
 "settings.toggle.020" = "Згортваць бакавую панэль";
-"settings.toggle.021" = "Празрыстыя матэрыялы";
 "settings.toggle.022" = "Рэйтынгі на картках";
 "settings.toggle.023" = "Статыстыка фарматаў медыя";
+"settings.toggle.shelfScrollButtons" = "Кнопкі пракруткі спісаў улева і ўправа";
 "settings.toggle.025" = "Апаратнае дэкадаванне";
 "settings.toggle.031" = "Паказваць рэшту часу ў плэеры";
 "settings.toggle.037" = "Аўтаматычна прапускаць застаўку і цітры";
@@ -1294,18 +1296,11 @@
 "tab.search" = "Пошук";
 "tab.servers" = "Серверы";
 "tab.settings" = "Налады";
-"theme.accent.appleMusicRed" = "Музычны чырвоны";
-"theme.accent.blue" = "Класічны сіні";
-"theme.accent.cyan" = "Палярны блакітны";
-"theme.accent.green" = "Смарагдавы";
-"theme.accent.indigo" = "Касмічны індыга";
-"theme.accent.monochrome" = "Чорна-белы мінімалізм";
-"theme.accent.orange" = "Яркі аранжавы";
-"theme.accent.pink" = "Сакура";
-"theme.accent.purple" = "Неонавы фіялетавы";
-"theme.appearance.auto" = "Як у сістэме";
-"theme.appearance.dark" = "Цёмны";
-"theme.appearance.light" = "Светлы (прадвызн.)";
+"theme.appearance.auto" = "Сістэмная";
+"theme.appearance.dark" = "Цёмная";
+"theme.appearance.darkFrosted" = "Цёмнае шкло";
+"theme.appearance.light" = "Светлая";
+"theme.appearance.lightFrosted" = "Светлае шкло";
 "time.ago.days" = "%@ дз. таму";
 "time.ago.hours" = "%@ г таму";
 "time.ago.justWatched" = "Толькі што";
@@ -1791,9 +1786,8 @@
 "player.sdrToHdr.vivid" = "Яркі";
 "player.superFrame.title" = "Суперкадр";
 "player.superFrame.off" = "Выкл.";
-"player.superFrame.low" = "Плыўны";
-"player.superFrame.medium" = "Стандарт";
-"player.superFrame.high" = "Ультра";
+"player.superFrame.fps60" = "60 fps";
+"player.superFrame.fps120" = "120 fps";
 "player.superFrame.unavailable" = "Недаступна для бягучай GPU або тэмпературы";
 "player.enhancement.section" = "Паляпшэнне выявы";
 
@@ -1808,3 +1802,45 @@
 "player.statsHud.status.active" = "АКТЫЎНА";
 "player.statsHud.status.bypassed" = "АБЫЙДЗЕНА";
 "player.statsHud.status.off" = "ВЫКЛ";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "Суперкадр (аптычны паток)";
+"player.superFrame.engine.aiRIFE" = "ШІ Суперкадр (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "ШІ Суперкадр (патрэбна спампаваць мадэль...)";
+"player.superFrame.engine.aiUnsupported" = "ШІ Суперкадр (не падтрымліваецца)";
+"player.superFrame.targetFPS" = "Мэтавая частата кадраў";
+"player.superFrame.status.downloading" = "Спампоўка мадэлі ШІ (%d%% · часова аптычны паток)";
+"player.superFrame.status.verifying" = "Праверка мадэлі ШІ (часова аптычны паток)";
+"player.superFrame.status.downloadFailed" = "Памылка спампоўкі мадэлі ШІ (часова аптычны паток)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "Прылада не падтрымлівае ШІ, выкарыстоўваецца аптычны паток";
+"player.superFrame.action.cancelDownload" = "Скасаваць спампоўку мадэлі";
+"player.superFrame.summary.ai" = "ШІ Суперкадр · %@";
+"player.superFrame.summary.optical" = "Аптычны паток · %@";
+"player.superFrame.summary.opticalFallback" = "Аптычны паток · %@";
+"player.statsHud.superFrameEngine" = "Рухавік інтэрпаляцыі";
+"player.statsHud.rifeInferenceMs" = "Час інферэнсу RIFE";
+"player.statsHud.rifeFallback" = "Прычына адкату ШІ";
+
+/* Super Resolution (MetalFX / Anime4K) */
+"player.superResolution.title" = "Суперраздзяленне";
+"player.superResolution.off" = "Выкл.";
+"player.superResolution.engine.metalFX" = "Apple MetalFX";
+"player.superResolution.engine.metalFXUnsupported" = "Apple MetalFX (не падтрымліваецца)";
+"player.superResolution.engine.anime4K" = "Anime4K";
+"player.superResolution.engine.anime4KUnsupported" = "Anime4K (не падтрымліваецца)";
+"player.superResolution.anime4K.presetSection" = "Рэжым Anime4K";
+"player.superResolution.anime4K.modeA" = "Рэжым A (выразнае аднаўленне)";
+"player.superResolution.anime4K.modeB" = "Рэжым B (мяккі баланс)";
+"player.superResolution.anime4K.modeC" = "Рэжым C (шумападаўленне і апскейл)";
+"player.superResolution.anime4K.modeA.short" = "Рэжым A";
+"player.superResolution.anime4K.modeB.short" = "Рэжым B";
+"player.superResolution.anime4K.modeC.short" = "Рэжым C";
+"player.superResolution.status.metalFXUnsupported" = "MetalFX не падтрымліваецца на гэтай прыладзе; даступны Anime4K";
+"player.superResolution.unavailable" = "Суперраздзяленне недаступна для бягучай GPU або рэжыму сілкавання";
+"player.superResolution.summary.metalFX" = "MetalFX";
+"player.superResolution.summary.anime4K" = "Anime4K · %@";
+"player.statsHud.section.superResolution" = "Суперраздзяленне (SR)";
+"player.statsHud.srEngine" = "Апскейлер";
+"player.statsHud.srOutput" = "Выхадное раздз.";
+"player.statsHud.srGpuMs" = "Час GPU SR";
+"player.statsHud.srMemory" = "Памяць тэкстур SR";

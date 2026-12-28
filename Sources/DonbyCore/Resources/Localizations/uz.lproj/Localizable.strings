@@ -78,9 +78,13 @@
 "color.level.low" = "Past";
 "color.level.medium" = "Oʻrta";
 "color.level.off" = "Oʻchiq";
+"color.look.anime" = "Anime yorqin";
+"color.look.bright" = "Yorug' va tiniq";
 "color.look.bwFilm" = "Oq-qora plyonka";
+"color.look.cinemaWarm" = "Kino yorqin";
 "color.look.highContrastBW" = "Kontrastli oq-qora";
 "color.look.original" = "Asl tasvir";
+"color.look.vivid" = "Yorqin";
 "color.mode.auto" = "Avto";
 "color.summary.boost" = "Kuchaytirish (%@)";
 "color.texture.filmGrain" = "Plyonka donadorligi";
@@ -847,7 +851,7 @@
 "player.menu.skip.section" = "Kirish, yakun va mavsum xotirasi";
 "player.menu.skip.set_intro_end" = "Joriy joyni mavsum kirishi oxiri deb belgilash";
 "player.menu.skip.set_outro_start" = "Joriy joyni mavsum yakuni boshi deb belgilash";
-"player.menu.speed.item" = "%.2gx tezlik";
+"player.menu.speed.item" = "%.3gx tezlik";
 "player.menu.speed.title" = "Ijro tezligini tanlash";
 "player.menu.toggle_fullscreen" = "Toʻliq ekran (F)";
 "player.menu.view_logs" = "Ish jurnalini koʻrish (L)";
@@ -1031,7 +1035,6 @@
 "server.toggle.013" = "Server ikonkasi";
 "server.toggle.014" = "Tomosha vaqti";
 "server.toggle.015" = "Qidiruv maydoni";
-"server.toggle.016" = "Kartada nur effekti";
 "server.type.feiniu.full" = "fnOS Video (fnOS)";
 "server.type.feiniu.short" = "fnOS Video";
 "server.type.uhdNative" = "UHDNow API";
@@ -1077,7 +1080,6 @@
 "settings.label.014" = "Standart jild";
 "settings.label.015" = "«Fayllar» boʻlimida standart ochiladigan jild";
 "settings.label.017" = "Koʻrinish rejimi";
-"settings.label.018" = "Urgʻu rangi";
 "settings.label.019" = "Interfeys va displey";
 "settings.label.026" = "HEVC / H.264 videoni VideoToolbox orqali apparat dekodlash";
 "settings.label.027" = "Standart afzal versiya";
@@ -1152,9 +1154,9 @@
 "settings.toast.072" = "Vaqtinchalik kesh tozalandi";
 "settings.toast.084" = "Rasm va metamaʼlumot keshi tozalandi";
 "settings.toggle.020" = "Yon panelni yigʻilgan holda ochish";
-"settings.toggle.021" = "Shaffof interfeys materiali";
 "settings.toggle.022" = "Kartada reyting";
 "settings.toggle.023" = "Media spetsifikatsiyalari statistikasi";
+"settings.toggle.shelfScrollButtons" = "Ro'yxatni chapga/o'ngga surish tugmalari";
 "settings.toggle.025" = "Apparat dekodlash";
 "settings.toggle.031" = "Ijroda qolgan vaqtni koʻrsatish";
 "settings.toggle.037" = "Kirish va yakunni avto oʻtkazish";
@@ -1294,18 +1296,11 @@
 "tab.search" = "Qidiruv";
 "tab.servers" = "Serverlar";
 "tab.settings" = "Sozlamalar";
-"theme.accent.appleMusicRed" = "Musiqa qizili";
-"theme.accent.blue" = "Klassik koʻk";
-"theme.accent.cyan" = "Qutb moviysi";
-"theme.accent.green" = "Zumrad yashil";
-"theme.accent.indigo" = "Kosmik indigo";
-"theme.accent.monochrome" = "Oq-qora minimal";
-"theme.accent.orange" = "Yorqin toʻq sariq";
-"theme.accent.pink" = "Sakura pushti";
-"theme.accent.purple" = "Neon binafsha";
-"theme.appearance.auto" = "Tizim boʻyicha";
+"theme.appearance.auto" = "Tizim";
 "theme.appearance.dark" = "Qorongʻi";
-"theme.appearance.light" = "Yorugʻ (standart)";
+"theme.appearance.darkFrosted" = "Qorongʻi shisha";
+"theme.appearance.light" = "Yorugʻ";
+"theme.appearance.lightFrosted" = "Yorugʻ shisha";
 "time.ago.days" = "%@ kun oldin";
 "time.ago.hours" = "%@ soat oldin";
 "time.ago.justWatched" = "Hozirgina koʻrildi";
@@ -1791,9 +1786,8 @@
 "player.sdrToHdr.vivid" = "Yorqin";
 "player.superFrame.title" = "Super Kadr";
 "player.superFrame.off" = "O'chiq";
-"player.superFrame.low" = "Silliq";
-"player.superFrame.medium" = "Standart";
-"player.superFrame.high" = "Ultra";
+"player.superFrame.fps60" = "60 fps";
+"player.superFrame.fps120" = "120 fps";
 "player.superFrame.unavailable" = "Joriy GPU yoki harorat holatida mavjud emas";
 "player.enhancement.section" = "Tasvirni yaxshilash";
 
@@ -1808,3 +1802,45 @@
 "player.statsHud.status.active" = "FAOL";
 "player.statsHud.status.bypassed" = "CHETLAB O'TILDI";
 "player.statsHud.status.off" = "O'CHIQ";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "Optik oqim Super Kadr";
+"player.superFrame.engine.aiRIFE" = "AI Super Kadr (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "AI Super Kadr (Model yuklab olish kerak...)";
+"player.superFrame.engine.aiUnsupported" = "AI Super Kadr (Qo'llab-quvvatlanmaydi)";
+"player.superFrame.targetFPS" = "Maqsadli kadr tezligi";
+"player.superFrame.status.downloading" = "AI modeli yuklanmoqda (%d%% · optik oqim faol)";
+"player.superFrame.status.verifying" = "AI modeli tekshirilmoqda (optik oqim faol)";
+"player.superFrame.status.downloadFailed" = "AI modelini yuklab bo'lmadi (optik oqim faol)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "Ushbu qurilma AI ni qo'llab-quvvatlamaydi; optik oqim ishlatiladi";
+"player.superFrame.action.cancelDownload" = "Model yuklashni bekor qilish";
+"player.superFrame.summary.ai" = "AI Super Kadr · %@";
+"player.superFrame.summary.optical" = "Optik oqim · %@";
+"player.superFrame.summary.opticalFallback" = "Optik oqim · %@";
+"player.statsHud.superFrameEngine" = "Interpolyatsiya dvigateli";
+"player.statsHud.rifeInferenceMs" = "RIFE hisoblash vaqti";
+"player.statsHud.rifeFallback" = "AI zaxira sababi";
+
+/* Super Resolution (MetalFX / Anime4K) */
+"player.superResolution.title" = "Super aniqlik";
+"player.superResolution.off" = "O'chiq";
+"player.superResolution.engine.metalFX" = "Apple MetalFX";
+"player.superResolution.engine.metalFXUnsupported" = "Apple MetalFX (Qo'llab-quvvatlanmaydi)";
+"player.superResolution.engine.anime4K" = "Anime4K";
+"player.superResolution.engine.anime4KUnsupported" = "Anime4K (Qo'llab-quvvatlanmaydi)";
+"player.superResolution.anime4K.presetSection" = "Anime4K rejimi";
+"player.superResolution.anime4K.modeA" = "A rejimi (Aniq tiklash)";
+"player.superResolution.anime4K.modeB" = "B rejimi (Yumshoq muvozanat)";
+"player.superResolution.anime4K.modeC" = "C rejimi (Shovqinni kamaytirish va kattalashtirish)";
+"player.superResolution.anime4K.modeA.short" = "A rejimi";
+"player.superResolution.anime4K.modeB.short" = "B rejimi";
+"player.superResolution.anime4K.modeC.short" = "C rejimi";
+"player.superResolution.status.metalFXUnsupported" = "Ushbu qurilmada MetalFX qo'llab-quvvatlanmaydi; Anime4K mavjud";
+"player.superResolution.unavailable" = "Joriy GPU yoki quvvat holatida super aniqlik mavjud emas";
+"player.superResolution.summary.metalFX" = "MetalFX";
+"player.superResolution.summary.anime4K" = "Anime4K · %@";
+"player.statsHud.section.superResolution" = "Super aniqlik (SR)";
+"player.statsHud.srEngine" = "Masshtablagich";
+"player.statsHud.srOutput" = "Chiqish o'lchami";
+"player.statsHud.srGpuMs" = "SR GPU vaqti";
+"player.statsHud.srMemory" = "SR tekstura xotirasi";

@@ -35,15 +35,17 @@ enum NativeCardLayerCache {
     static let defaultLibraryBorderDarkCGColor: CGColor = NSColor.white.withAlphaComponent(0.08).cgColor
     static let defaultLibraryBorderLightCGColor: CGColor = NSColor.black.withAlphaComponent(0.06).cgColor
     static let hoverLibraryBorderCGColor: CGColor = NSColor.white.withAlphaComponent(0.50).cgColor
-    private static let canvasDarkNS = NSColor(srgbRed: 0.043, green: 0.046, blue: 0.056, alpha: 1.0)
+    private static let canvasDarkNS = NSColor(srgbRed: 0.094, green: 0.106, blue: 0.141, alpha: 1.0)
     private static let canvasLightNS = NSColor(srgbRed: 0.945, green: 0.948, blue: 0.960, alpha: 1.0)
     static let canvasDarkCG = canvasDarkNS.cgColor
     static let canvasLightCG = canvasLightNS.cgColor
-    private static let placeholderDarkCG = NSColor(srgbRed: 0.14, green: 0.15, blue: 0.18, alpha: 1.0).cgColor
+    private static let placeholderDarkCG = NSColor(srgbRed: 0.135, green: 0.149, blue: 0.192, alpha: 1.0).cgColor
+    private static let placeholderDarkFrostedCG = NSColor.white.withAlphaComponent(0.10).cgColor
     private static let placeholderLightCG = NSColor(srgbRed: 0.916, green: 0.922, blue: 0.942, alpha: 1.0).cgColor
+    private static let placeholderLightFrostedCG = NSColor.black.withAlphaComponent(0.06).cgColor
     private static let primaryTextDarkCG = NSColor.white.cgColor
     private static let primaryTextLightCG = NSColor(srgbRed: 0.10, green: 0.10, blue: 0.12, alpha: 1.0).cgColor
-    private static let secondaryTextDarkCG = NSColor(white: 0.60, alpha: 1.0).cgColor
+    private static let secondaryTextDarkCG = NSColor(white: 0.62, alpha: 1.0).cgColor
     private static let secondaryTextLightCG = NSColor(srgbRed: 0.42, green: 0.42, blue: 0.46, alpha: 1.0).cgColor
 
     private static let resFont = NSFont.systemFont(ofSize: 9.5, weight: .heavy)
@@ -59,6 +61,31 @@ enum NativeCardLayerCache {
     private static let runtimeBadgeText = NSColor.white.withAlphaComponent(0.88)
     private static let libCountText = NSColor.white.withAlphaComponent(0.90)
     private static var symbolCGCache: [String: CGImage] = [:]
+
+    static func canvasNSColor(for style: DonbySurfaceStyle) -> NSColor {
+        switch style {
+        case .light: return canvasLightNS
+        case .dark: return canvasDarkNS
+        case .lightFrosted, .darkFrosted: return .clear
+        }
+    }
+
+    static func canvasCGColor(for style: DonbySurfaceStyle) -> CGColor? {
+        switch style {
+        case .light: return canvasLightCG
+        case .dark: return canvasDarkCG
+        case .lightFrosted, .darkFrosted: return nil
+        }
+    }
+
+    static func cardPlaceholderCGColor(for style: DonbySurfaceStyle) -> CGColor {
+        switch style {
+        case .light: return placeholderLightCG
+        case .lightFrosted: return placeholderLightFrostedCG
+        case .dark: return placeholderDarkCG
+        case .darkFrosted: return placeholderDarkFrostedCG
+        }
+    }
 
     static func canvasNSColor(isLight: Bool) -> NSColor {
         isLight ? canvasLightNS : canvasDarkNS
@@ -154,6 +181,12 @@ enum NativeCardLayerCache {
             return nil
         }
         ctx.scaleBy(x: scale, y: scale)
+        ctx.setAllowsAntialiasing(true)
+        ctx.setShouldAntialias(true)
+        ctx.setAllowsFontSmoothing(false)
+        ctx.setShouldSmoothFonts(false)
+        ctx.setAllowsFontSubpixelPositioning(true)
+        ctx.setShouldSubpixelPositionFonts(true)
         let prevGC = NSGraphicsContext.current
         NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
         draw(ctx, CGRect(x: 0, y: 0, width: widthPt, height: heightPt))
@@ -564,12 +597,14 @@ final class CardTextBitmapCache: @unchecked Sendable {
     }()
     private let titleFont: CTFont = NSFont.systemFont(ofSize: 12.5, weight: .medium) as CTFont
     private let subtitleFont: CTFont = NSFont.systemFont(ofSize: 11, weight: .regular) as CTFont
-    private let canvasDarkCG = NSColor(srgbRed: 0.043, green: 0.046, blue: 0.056, alpha: 1.0).cgColor
+    private let canvasDarkCG = NSColor(srgbRed: 0.094, green: 0.106, blue: 0.141, alpha: 1.0).cgColor
     private let canvasLightCG = NSColor(srgbRed: 0.945, green: 0.948, blue: 0.960, alpha: 1.0).cgColor
     private let primaryDarkCG = NSColor.white.cgColor
     private let primaryLightCG = NSColor(srgbRed: 0.10, green: 0.10, blue: 0.12, alpha: 1.0).cgColor
-    private let secondaryDarkCG = NSColor(white: 0.60, alpha: 1.0).cgColor
+    private let secondaryDarkCG = NSColor(white: 0.62, alpha: 1.0).cgColor
+    private let secondaryDarkFrostedCG = NSColor.white.withAlphaComponent(0.74).cgColor
     private let secondaryLightCG = NSColor(srgbRed: 0.42, green: 0.42, blue: 0.46, alpha: 1.0).cgColor
+    private let secondaryLightFrostedCG = NSColor(srgbRed: 0.28, green: 0.29, blue: 0.34, alpha: 1.0).cgColor
 
     private init() {
         cache.countLimit = 2800
@@ -607,36 +642,34 @@ final class CardTextBitmapCache: @unchecked Sendable {
         return cachedColorSpace
     }
 
-    private static func quantizedWidth(_ width: CGFloat) -> Int {
-        let step = 8
-        let rounded = Int((width / CGFloat(step)).rounded()) * step
-        return max(64, rounded)
+    static func exactPixelWidth(_ width: CGFloat) -> Int {
+        max(64, Int(floor(width)))
     }
 
-    func cached(title: String, subtitle: String, width: CGFloat, isLightMode: Bool) -> CGImage? {
-        let bucketW = Self.quantizedWidth(width)
-        let key = "\(isLightMode ? 1 : 0)|\(bucketW)|\(title)\u{1F}\(subtitle)" as NSString
+    func cached(title: String, subtitle: String, width: CGFloat, surfaceStyle: DonbySurfaceStyle) -> CGImage? {
+        let exactW = Self.exactPixelWidth(width)
+        let key = "\(surfaceStyle.rawValue)|\(exactW)|\(title)\u{1F}\(subtitle)" as NSString
         return cache.object(forKey: key)
     }
 
-    func cacheKey(title: String, subtitle: String, width: CGFloat, isLightMode: Bool) -> String {
-        let bucketW = Self.quantizedWidth(width)
-        return "\(isLightMode ? 1 : 0)|\(bucketW)|\(title)\u{1F}\(subtitle)"
+    func cacheKey(title: String, subtitle: String, width: CGFloat, surfaceStyle: DonbySurfaceStyle) -> String {
+        let exactW = Self.exactPixelWidth(width)
+        return "\(surfaceStyle.rawValue)|\(exactW)|\(title)\u{1F}\(subtitle)"
     }
 
     func renderAsync(
         title: String,
         subtitle: String,
         width: CGFloat,
-        isLightMode: Bool,
+        surfaceStyle: DonbySurfaceStyle,
         completion: @escaping @MainActor (CGImage?) -> Void
     ) {
-        if let hit = cached(title: title, subtitle: subtitle, width: width, isLightMode: isLightMode) {
+        if let hit = cached(title: title, subtitle: subtitle, width: width, surfaceStyle: surfaceStyle) {
             Task { @MainActor in completion(hit) }
             return
         }
         renderQueue.addOperation { [weak self] in
-            let cg = self?.renderOrCached(title: title, subtitle: subtitle, width: width, isLightMode: isLightMode)
+            let cg = self?.renderOrCached(title: title, subtitle: subtitle, width: width, surfaceStyle: surfaceStyle)
             Task { @MainActor in
                 completion(cg)
             }
@@ -644,19 +677,22 @@ final class CardTextBitmapCache: @unchecked Sendable {
     }
 
     @discardableResult
-    func renderOrCached(title: String, subtitle: String, width: CGFloat, isLightMode: Bool) -> CGImage? {
-        let bucketW = Self.quantizedWidth(width)
-        let key = "\(isLightMode ? 1 : 0)|\(bucketW)|\(title)\u{1F}\(subtitle)" as NSString
+    func renderOrCached(title: String, subtitle: String, width: CGFloat, surfaceStyle: DonbySurfaceStyle) -> CGImage? {
+        let exactW = Self.exactPixelWidth(width)
+        let key = "\(surfaceStyle.rawValue)|\(exactW)|\(title)\u{1F}\(subtitle)" as NSString
         if let hit = cache.object(forKey: key) {
             return hit
         }
 
-        let wPt = CGFloat(bucketW)
+        let wPt = CGFloat(exactW)
         let hPt: CGFloat = 35.0
         let scale: CGFloat = 2.0
-        let pixelW = Int(ceil(wPt * scale))
-        let pixelH = Int(ceil(hPt * scale))
-        let bitmapInfo = CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.noneSkipFirst.rawValue
+        let pixelW = exactW * Int(scale)
+        let pixelH = Int(hPt * scale)
+        let isFrosted = surfaceStyle.isFrosted
+        let isLightMode = surfaceStyle.isLight
+        let alphaInfo: CGImageAlphaInfo = isFrosted ? .premultipliedFirst : .noneSkipFirst
+        let bitmapInfo = CGBitmapInfo.byteOrder32Little.rawValue | alphaInfo.rawValue
 
         guard let ctx = CGContext(
             data: nil,
@@ -671,12 +707,28 @@ final class CardTextBitmapCache: @unchecked Sendable {
         }
 
         ctx.scaleBy(x: scale, y: scale)
-        ctx.setFillColor(isLightMode ? canvasLightCG : canvasDarkCG)
-        ctx.fill(CGRect(x: 0, y: 0, width: wPt, height: hPt))
+        ctx.setAllowsAntialiasing(true)
+        ctx.setShouldAntialias(true)
+        // Disable macOS stem-dilation font smoothing so small 11-12.5pt Retina glyphs stay razor-sharp on dark/light cards
+        ctx.setAllowsFontSmoothing(false)
+        ctx.setShouldSmoothFonts(false)
+        ctx.setAllowsFontSubpixelPositioning(true)
+        ctx.setShouldSubpixelPositionFonts(true)
+        if !isFrosted {
+            ctx.setFillColor(isLightMode ? canvasLightCG : canvasDarkCG)
+            ctx.fill(CGRect(x: 0, y: 0, width: wPt, height: hPt))
+        }
         ctx.textMatrix = .identity
 
         let primaryColor = isLightMode ? primaryLightCG : primaryDarkCG
-        let secondaryColor = isLightMode ? secondaryLightCG : secondaryDarkCG
+        let secondaryColor: CGColor = {
+            switch surfaceStyle {
+            case .light: return secondaryLightCG
+            case .lightFrosted: return secondaryLightFrostedCG
+            case .dark: return secondaryDarkCG
+            case .darkFrosted: return secondaryDarkFrostedCG
+            }
+        }()
 
         drawSingleTruncatedLine(
             text: title,

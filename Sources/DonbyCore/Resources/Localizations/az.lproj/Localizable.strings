@@ -78,9 +78,13 @@
 "color.level.low" = "Aşağı";
 "color.level.medium" = "Orta";
 "color.level.off" = "Söndür";
+"color.look.anime" = "Anime canlı";
+"color.look.bright" = "Parlaq və aydın";
 "color.look.bwFilm" = "Ağ-qara lent";
+"color.look.cinemaWarm" = "Kino canlı";
 "color.look.highContrastBW" = "Yüksək kontrastlı ağ-qara";
 "color.look.original" = "Orijinal xəritələmə";
+"color.look.vivid" = "Canlı";
 "color.mode.auto" = "Avtomatik";
 "color.summary.boost" = "Gücləndirmə (%@)";
 "color.texture.filmGrain" = "Lent dənəvərliyi";
@@ -847,7 +851,7 @@
 "player.menu.skip.section" = "Giriş, sonluq və mövsüm yaddaşı";
 "player.menu.skip.set_intro_end" = "Cari mövqeyi bu mövsümün giriş sonu kimi təyin et";
 "player.menu.skip.set_outro_start" = "Cari mövqeyi bu mövsümün sonluq başlanğıcı kimi təyin et";
-"player.menu.speed.item" = "%.2gx sürət";
+"player.menu.speed.item" = "%.3gx sürət";
 "player.menu.speed.title" = "Oxutma sürətini seç";
 "player.menu.toggle_fullscreen" = "Tam ekran (F)";
 "player.menu.view_logs" = "İş jurnalına bax (L)";
@@ -1031,7 +1035,6 @@
 "server.toggle.013" = "Server ikonunu göstər";
 "server.toggle.014" = "İzləmə vaxtını göstər";
 "server.toggle.015" = "Axtarış sahəsini göstər";
-"server.toggle.016" = "Kartda parıltı effekti";
 "server.type.feiniu.full" = "fnOS Video (fnOS)";
 "server.type.feiniu.short" = "fnOS Video";
 "server.type.uhdNative" = "UHDNow yerli API";
@@ -1077,7 +1080,6 @@
 "settings.label.014" = "Standart qovluq";
 "settings.label.015" = "«Fayllar» səhifəsində standart açılan qovluq";
 "settings.label.017" = "Görünüş";
-"settings.label.018" = "Vurğu rəngi";
 "settings.label.019" = "İnterfeys və ekran";
 "settings.label.026" = "HEVC / H.264 videonu VideoToolbox ilə aparat sürətləndirməsi ilə dekodlaşdır";
 "settings.label.027" = "Üstün tutulan versiya";
@@ -1152,9 +1154,9 @@
 "settings.toast.072" = "Müvəqqəti keş təmizləndi";
 "settings.toast.084" = "Şəkil və metaməlumat keşi təmizləndi";
 "settings.toggle.020" = "Yan paneli standart olaraq yığ";
-"settings.toggle.021" = "Şəffaf interfeys materialı";
 "settings.toggle.022" = "Kartlarda reytinqi göstər";
 "settings.toggle.023" = "Media spesifikasiyası statistikasını göstər";
+"settings.toggle.shelfScrollButtons" = "Siyahı sol/sağ sürüşdürmə düymələri";
 "settings.toggle.025" = "Aparat dekodlaşdırması";
 "settings.toggle.031" = "Oxutmada qalan vaxtı göstər";
 "settings.toggle.037" = "Girişi və sonluğu avtomatik ötür";
@@ -1294,18 +1296,11 @@
 "tab.search" = "Axtarış";
 "tab.servers" = "Serverlər";
 "tab.settings" = "Ayarlar";
-"theme.accent.appleMusicRed" = "Klassik musiqi qırmızısı";
-"theme.accent.blue" = "Klassik mavi";
-"theme.accent.cyan" = "Aurora firuzəyi";
-"theme.accent.green" = "Zümrüd yaşılı";
-"theme.accent.indigo" = "Kosmik indiqo";
-"theme.accent.monochrome" = "Minimal ağ-qara";
-"theme.accent.orange" = "Canlı narıncı";
-"theme.accent.pink" = "Sakura çəhrayısı";
-"theme.accent.purple" = "Neon bənövşəyi";
-"theme.appearance.auto" = "Sistemə uyğun";
+"theme.appearance.auto" = "Sistem";
 "theme.appearance.dark" = "Tünd";
-"theme.appearance.light" = "Açıq (standart)";
+"theme.appearance.darkFrosted" = "Tünd şüşə";
+"theme.appearance.light" = "Açıq";
+"theme.appearance.lightFrosted" = "Açıq şüşə";
 "time.ago.days" = "%@ gün əvvəl";
 "time.ago.hours" = "%@ saat əvvəl";
 "time.ago.justWatched" = "İndicə izlənilib";
@@ -1791,9 +1786,8 @@
 "player.sdrToHdr.vivid" = "Canlı";
 "player.superFrame.title" = "Super Kadr";
 "player.superFrame.off" = "Bağlı";
-"player.superFrame.low" = "Səlis";
-"player.superFrame.medium" = "Standart";
-"player.superFrame.high" = "Ultra";
+"player.superFrame.fps60" = "60 fps";
+"player.superFrame.fps120" = "120 fps";
 "player.superFrame.unavailable" = "Cari GPU və ya istilik vəziyyətində əlçatan deyil";
 "player.enhancement.section" = "Təsvir Təkmilləşdirmə";
 
@@ -1808,3 +1802,45 @@
 "player.statsHud.status.active" = "AKTİV";
 "player.statsHud.status.bypassed" = "BAYPAS EDİLDİ";
 "player.statsHud.status.off" = "SÖNÜK";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "Optik Axın Super Kadr";
+"player.superFrame.engine.aiRIFE" = "AI Super Kadr (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "AI Super Kadr (Model endirmək lazımdır...)";
+"player.superFrame.engine.aiUnsupported" = "AI Super Kadr (Dəstəklənmir)";
+"player.superFrame.targetFPS" = "Hədəf kadr tezliyi";
+"player.superFrame.status.downloading" = "AI modeli endirilir (%d%% · Optik Axın istifadə olunur)";
+"player.superFrame.status.verifying" = "AI modeli yoxlanılır (Optik Axın istifadə olunur)";
+"player.superFrame.status.downloadFailed" = "AI modelinin endirilməsi uğursuz oldu (Optik Axın istifadə olunur)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "Bu cihaz AI dəstəkləmir, avtomatik olaraq Optik Axın istifadə olunur";
+"player.superFrame.action.cancelDownload" = "Model endirilməsini ləğv et";
+"player.superFrame.summary.ai" = "AI Super Kadr · %@";
+"player.superFrame.summary.optical" = "Optik Axın · %@";
+"player.superFrame.summary.opticalFallback" = "Optik Axın · %@";
+"player.statsHud.superFrameEngine" = "İnterpolyasiya mühərriki";
+"player.statsHud.rifeInferenceMs" = "RIFE hesablama vaxtı";
+"player.statsHud.rifeFallback" = "AI geri çəkilmə səbəbi";
+
+/* Super Resolution (MetalFX / Anime4K) */
+"player.superResolution.title" = "Super Həllolma";
+"player.superResolution.off" = "Bağlı";
+"player.superResolution.engine.metalFX" = "Apple MetalFX";
+"player.superResolution.engine.metalFXUnsupported" = "Apple MetalFX (Dəstəklənmir)";
+"player.superResolution.engine.anime4K" = "Anime4K";
+"player.superResolution.engine.anime4KUnsupported" = "Anime4K (Dəstəklənmir)";
+"player.superResolution.anime4K.presetSection" = "Anime4K Rejimi";
+"player.superResolution.anime4K.modeA" = "Rejim A (Kəskin Bərpa)";
+"player.superResolution.anime4K.modeB" = "Rejim B (Yumşaq Balanslı)";
+"player.superResolution.anime4K.modeC" = "Rejim C (Küy Azaltma və Böyütmə)";
+"player.superResolution.anime4K.modeA.short" = "Rejim A";
+"player.superResolution.anime4K.modeB.short" = "Rejim B";
+"player.superResolution.anime4K.modeC.short" = "Rejim C";
+"player.superResolution.status.metalFXUnsupported" = "Bu cihazda MetalFX dəstəklənmir; Anime4K əlçatandır";
+"player.superResolution.unavailable" = "Cari GPU və ya enerji vəziyyətində Super Həllolma əlçatan deyil";
+"player.superResolution.summary.metalFX" = "MetalFX";
+"player.superResolution.summary.anime4K" = "Anime4K · %@";
+"player.statsHud.section.superResolution" = "Super Həllolma (SR)";
+"player.statsHud.srEngine" = "Miqyaslayıcı";
+"player.statsHud.srOutput" = "Çıxış həllolması";
+"player.statsHud.srGpuMs" = "SR GPU vaxtı";
+"player.statsHud.srMemory" = "SR tekstura yaddaşı";

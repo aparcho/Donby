@@ -45,7 +45,7 @@ final class NativeLandscapeCollectionItem: NSCollectionViewItem, HoverableCollec
 
     private var lastTitle: String?
     private var lastSubtitle: String?
-    private var lastIsLightMode: Bool?
+    private var lastSurfaceStyle: DonbySurfaceStyle?
 
     weak var actionDelegate: (any NativeCardActionDelegate)?
 
@@ -111,13 +111,13 @@ final class NativeLandscapeCollectionItem: NSCollectionViewItem, HoverableCollec
         playLayer.isHidden = true
         cardContainerLayer.addSublayer(playLayer)
 
-        let textWidth = Self.itemSize.width - 28
+        let textWidth = CGFloat(CardTextBitmapCache.exactPixelWidth(Self.itemSize.width - 28))
         textBlockLayer.isOpaque = true
         textBlockLayer.backgroundColor = NativeCardLayerCache.canvasDarkCG
         textBlockLayer.contentsScale = 2.0
         textBlockLayer.contentsGravity = .resize
         textBlockLayer.actions = NativeCardLayerCache.noImplicitActions
-        textBlockLayer.frame = CGRect(x: 0, y: Self.thumbHeight + 5.5, width: textWidth, height: 35.0)
+        textBlockLayer.frame = CGRect(x: 0, y: Self.thumbHeight + 6.0, width: textWidth, height: 35.0)
 
         infoIconLayer.frame = CGRect(x: Self.itemSize.width - 22, y: Self.thumbHeight + 11, width: 22, height: 22)
         infoIconLayer.contentsScale = 2.0
@@ -184,7 +184,13 @@ final class NativeLandscapeCollectionItem: NSCollectionViewItem, HoverableCollec
             }
             return
         }
-        let sameImageSource = (currentItem?.id == item.id && currentAppearance?.server?.activeBaseURL == appearance.server?.activeBaseURL)
+        let sameImageSource = (
+            currentItem?.id == item.id &&
+            currentItem?.uhdPosterURL == item.uhdPosterURL &&
+            currentItem?.uhdThumbURL == item.uhdThumbURL &&
+            currentItem?.uhdBackdropURL == item.uhdBackdropURL &&
+            currentAppearance?.server?.activeBaseURL == appearance.server?.activeBaseURL
+        )
         currentItem = item
         currentAppearance = appearance
 
@@ -194,26 +200,28 @@ final class NativeLandscapeCollectionItem: NSCollectionViewItem, HoverableCollec
         CATransaction.begin()
         CATransaction.setDisableActions(true)
 
-        if lastIsLightMode != appearance.isLightMode {
-            cardContainerLayer.backgroundColor = NativeCardLayerCache.cardPlaceholderCGColor(isLight: appearance.isLightMode)
+        let surfaceStyle = appearance.surfaceStyle
+        if lastSurfaceStyle != surfaceStyle {
+            cardContainerLayer.backgroundColor = NativeCardLayerCache.cardPlaceholderCGColor(for: surfaceStyle)
             placeholderIconLayer.contents = NativeCardLayerCache.filmPlaceholderImage(isLight: appearance.isLightMode)
             infoIconLayer.contents = NativeCardLayerCache.infoIconImage(isLight: appearance.isLightMode)
-            textBlockLayer.backgroundColor = NativeCardLayerCache.canvasCGColor(isLight: appearance.isLightMode)
+            textBlockLayer.isOpaque = !surfaceStyle.isFrosted
+            textBlockLayer.backgroundColor = NativeCardLayerCache.canvasCGColor(for: surfaceStyle)
         }
 
         let title = item.isEpisode ? (item.seriesName ?? item.name) : item.name
         let subtitle = item.isEpisode ? item.name : item.displaySubtitle
-        if lastTitle != title || lastSubtitle != subtitle || textBlockLayer.contents == nil || lastIsLightMode != appearance.isLightMode {
+        if lastTitle != title || lastSubtitle != subtitle || textBlockLayer.contents == nil || lastSurfaceStyle != surfaceStyle {
             lastTitle = title
             lastSubtitle = subtitle
             textBlockLayer.contents = CardTextBitmapCache.shared.renderOrCached(
                 title: title,
                 subtitle: subtitle,
                 width: Self.itemSize.width - 28,
-                isLightMode: appearance.isLightMode
+                surfaceStyle: surfaceStyle
             )
         }
-        lastIsLightMode = appearance.isLightMode
+        lastSurfaceStyle = surfaceStyle
 
         var dlX: CGFloat = 7
         if let epCode = item.episodeCodeString {
@@ -459,7 +467,13 @@ final class NativeLibraryCollectionItem: NSCollectionViewItem, HoverableCollecti
             }
             return
         }
-        let sameImageSource = (currentLibrary?.id == library.id && currentAppearance?.server?.activeBaseURL == appearance.server?.activeBaseURL)
+        let sameImageSource = (
+            currentLibrary?.id == library.id &&
+            currentLibrary?.uhdPosterURL == library.uhdPosterURL &&
+            currentLibrary?.uhdBackdropURL == library.uhdBackdropURL &&
+            currentLibrary?.uhdThumbURL == library.uhdThumbURL &&
+            currentAppearance?.server?.activeBaseURL == appearance.server?.activeBaseURL
+        )
         currentLibrary = library
         currentAppearance = appearance
         lastItemCount = resolvedCount
@@ -478,13 +492,15 @@ final class NativeLibraryCollectionItem: NSCollectionViewItem, HoverableCollecti
             lastIsLightMode = appearance.isLightMode
             placeholderIconLayer.contents = NativeCardLayerCache.filmPlaceholderImage(isLight: appearance.isLightMode)
         }
-        cardContainerLayer.backgroundColor = NativeCardLayerCache.cardPlaceholderCGColor(isLight: appearance.isLightMode)
-        gradientLayer.isHidden = hidesOverlay
-        titleLayer.isHidden = hidesOverlay
-        if !hidesOverlay, lastTitle != library.name {
+        cardContainerLayer.backgroundColor = NativeCardLayerCache.cardPlaceholderCGColor(for: appearance.surfaceStyle)
+        if lastTitle != library.name {
             lastTitle = library.name
             titleLayer.string = library.name
         }
+        let hasExistingArtwork = sameImageSource && (artworkLayer.contents != nil)
+        let shouldHideTextOverlay = hidesOverlay && hasExistingArtwork
+        gradientLayer.isHidden = shouldHideTextOverlay
+        titleLayer.isHidden = shouldHideTextOverlay
 
         if let count = resolvedCount, count > 0,
            let cg = NativeCardLayerCache.libraryCountBadgeImage(countText: String(count)) {
@@ -501,12 +517,7 @@ final class NativeLibraryCollectionItem: NSCollectionViewItem, HoverableCollecti
         if sameImageSource {
             if allowAsyncLoad && artworkLayer.contents == nil && loadTask == nil {
                 if let cachedCG = MediaArtworkView.cachedCGImageInMemory(item: library, kind: artworkKind, maxWidth: 440) {
-                    CATransaction.begin()
-                    CATransaction.setDisableActions(true)
-                    artworkLayer.contents = cachedCG
-                    artworkLayer.isOpaque = NativeCardLayerCache.isOpaqueCGImage(cachedCG)
-                    placeholderIconLayer.isHidden = true
-                    CATransaction.commit()
+                    applyLoadedCover(cachedCG)
                 } else {
                     startLibraryArtworkLoad(library: library, artworkKind: artworkKind, server: appearance.server)
                 }
@@ -518,12 +529,7 @@ final class NativeLibraryCollectionItem: NSCollectionViewItem, HoverableCollecti
         loadTask = nil
 
         if let cachedCG = MediaArtworkView.cachedCGImageInMemory(item: library, kind: artworkKind, maxWidth: 440) {
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            artworkLayer.contents = cachedCG
-            artworkLayer.isOpaque = NativeCardLayerCache.isOpaqueCGImage(cachedCG)
-            placeholderIconLayer.isHidden = true
-            CATransaction.commit()
+            applyLoadedCover(cachedCG)
             return
         }
 
@@ -532,6 +538,8 @@ final class NativeLibraryCollectionItem: NSCollectionViewItem, HoverableCollecti
         artworkLayer.contents = nil
         artworkLayer.isOpaque = false
         placeholderIconLayer.isHidden = false
+        gradientLayer.isHidden = false
+        titleLayer.isHidden = false
         CATransaction.commit()
 
         if allowAsyncLoad {
@@ -539,16 +547,31 @@ final class NativeLibraryCollectionItem: NSCollectionViewItem, HoverableCollecti
         }
     }
 
+    private func applyLoadedCover(_ cgImage: CGImage) {
+        let hideText = currentAppearance?.hidesLibraryTextOverlay == true
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        artworkLayer.contents = cgImage
+        artworkLayer.isOpaque = NativeCardLayerCache.isOpaqueCGImage(cgImage)
+        placeholderIconLayer.isHidden = true
+        gradientLayer.isHidden = hideText
+        titleLayer.isHidden = hideText
+        CATransaction.commit()
+    }
+
+    func reloadCoverFromCacheIfNeeded() {
+        guard let currentLibrary else { return }
+        let artworkKind: EmbyImageKind = (currentLibrary.backdropImageTags?.isEmpty == false) ? .backdrop : .primary
+        if let cachedCG = MediaArtworkView.cachedCGImageInMemory(item: currentLibrary, kind: artworkKind, maxWidth: 440) {
+            applyLoadedCover(cachedCG)
+        }
+    }
+
     func startPendingArtworkLoadIfNeeded() {
         guard let currentLibrary, artworkLayer.contents == nil, loadTask == nil else { return }
         let artworkKind: EmbyImageKind = (currentLibrary.backdropImageTags?.isEmpty == false) ? .backdrop : .primary
         if let cachedCG = MediaArtworkView.cachedCGImageInMemory(item: currentLibrary, kind: artworkKind, maxWidth: 440) {
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            artworkLayer.contents = cachedCG
-            artworkLayer.isOpaque = NativeCardLayerCache.isOpaqueCGImage(cachedCG)
-            placeholderIconLayer.isHidden = true
-            CATransaction.commit()
+            applyLoadedCover(cachedCG)
             return
         }
         startLibraryArtworkLoad(library: currentLibrary, artworkKind: artworkKind, server: currentAppearance?.server)
@@ -556,17 +579,13 @@ final class NativeLibraryCollectionItem: NSCollectionViewItem, HoverableCollecti
 
     private func startLibraryArtworkLoad(library: EmbyItem, artworkKind: EmbyImageKind, server: EmbyServerConfig?) {
         let targetId = library.id
+        let targetPoster = library.uhdPosterURL
         loadTask = Task { @MainActor [weak self] in
             let cgImage = await MediaArtworkView.loadOrFetchCGImage(server: server, item: library, kind: artworkKind, maxWidth: 440, priority: .veryHigh)
-            guard let self, !Task.isCancelled, self.currentLibrary?.id == targetId else { return }
+            guard let self, !Task.isCancelled, self.currentLibrary?.id == targetId, self.currentLibrary?.uhdPosterURL == targetPoster else { return }
             self.loadTask = nil
             guard let cgImage else { return }
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            defer { CATransaction.commit() }
-            self.artworkLayer.contents = cgImage
-            self.artworkLayer.isOpaque = NativeCardLayerCache.isOpaqueCGImage(cgImage)
-            self.placeholderIconLayer.isHidden = true
+            self.applyLoadedCover(cgImage)
         }
     }
 }

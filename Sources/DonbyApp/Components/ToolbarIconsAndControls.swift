@@ -510,6 +510,7 @@ public struct BookmarkVectorIcon: View {
 /// Pure SwiftUI Toolbar Button accepting any custom vector icon content (0 native bezel, 0 Menu chevron)
 public struct ToolbarVectorButton<Icon: View>: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.donbySurfaceStyle) private var surfaceStyle
     public var tooltip: String = ""
     public var isActive: Bool = false
     public let action: () -> Void
@@ -536,15 +537,16 @@ public struct ToolbarVectorButton<Icon: View>: View {
             }
             .frame(width: 32, height: 32)
             .background(
-                Circle()
-                    .fill(colorScheme == .light ? Color.white : Color(white: 0.16))
-                    .shadow(color: Color.black.opacity(colorScheme == .light ? 0.06 : 0.22), radius: (isHovered || isActive) ? 4 : 2, y: 1)
-            )
-            .overlay(
-                Circle()
-                    .strokeBorder(colorScheme == .light ? Color.black.opacity(0.06) : Color.white.opacity(0.08), lineWidth: 0.5)
+                DonbyOpticalGlassShapeBackground(
+                    shape: Circle(),
+                    isLight: colorScheme == .light,
+                    isFrosted: surfaceStyle.isFrosted,
+                    isHovered: isHovered,
+                    isActive: isActive
+                )
             )
             .contentShape(Circle())
+            .animation(.easeOut(duration: 0.12), value: isHovered)
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
@@ -554,8 +556,11 @@ public struct ToolbarVectorButton<Icon: View>: View {
 
 public struct DonbyToolbarCircleView: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.donbySurfaceStyle) private var surfaceStyle
     public let systemName: String
     public var showChevron: Bool = false
+
+    @State private var isHovered: Bool = false
 
     public init(systemName: String, showChevron: Bool = false) {
         self.systemName = systemName
@@ -566,24 +571,25 @@ public struct DonbyToolbarCircleView: View {
         HStack(spacing: 3) {
             Image(systemName: systemName)
                 .font(.system(size: 13.5, weight: .medium))
-                .foregroundStyle(colorScheme == .light ? Color(red: 0.12, green: 0.12, blue: 0.14) : Color(white: 0.90))
+                .foregroundStyle(colorScheme == .light ? Color(red: 0.12, green: 0.12, blue: 0.14) : Color(white: 0.92))
             if showChevron {
                 Image(systemName: "chevron.down")
                     .font(.system(size: 8.5, weight: .bold))
-                    .foregroundStyle(colorScheme == .light ? Color(red: 0.40, green: 0.40, blue: 0.44) : Color(white: 0.65))
+                    .foregroundStyle(colorScheme == .light ? Color(red: 0.40, green: 0.40, blue: 0.44) : Color(white: 0.70))
             }
         }
         .frame(width: showChevron ? 42 : 32, height: 32)
         .background(
-            Capsule()
-                .fill(colorScheme == .light ? Color.white : Color(white: 0.16))
-                .shadow(color: Color.black.opacity(colorScheme == .light ? 0.05 : 0.22), radius: 2, y: 1)
-        )
-        .overlay(
-            Capsule()
-                .strokeBorder(colorScheme == .light ? Color.black.opacity(0.06) : Color.white.opacity(0.08), lineWidth: 0.5)
+            DonbyOpticalGlassShapeBackground(
+                shape: Capsule(style: .continuous),
+                isLight: colorScheme == .light,
+                isFrosted: surfaceStyle.isFrosted,
+                isHovered: isHovered
+            )
         )
         .contentShape(Capsule())
+        .animation(.easeOut(duration: 0.12), value: isHovered)
+        .onHover { isHovered = $0 }
     }
 }
 

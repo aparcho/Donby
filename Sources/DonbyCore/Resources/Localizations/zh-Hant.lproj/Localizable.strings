@@ -78,9 +78,13 @@
 "color.level.low" = "低";
 "color.level.medium" = "中";
 "color.level.off" = "關閉";
+"color.look.anime" = "動漫絢彩";
+"color.look.bright" = "明亮通透";
 "color.look.bwFilm" = "黑白底片";
+"color.look.cinemaWarm" = "影院豔麗";
 "color.look.highContrastBW" = "高對比黑白";
 "color.look.original" = "原盤映射";
+"color.look.vivid" = "鮮明生動";
 "color.mode.auto" = "自動";
 "color.summary.boost" = "增強（%@）";
 "color.texture.filmGrain" = "底片顆粒";
@@ -847,7 +851,7 @@
 "player.menu.skip.section" = "片頭片尾與依季記憶";
 "player.menu.skip.set_intro_end" = "將目前位置設為本季片頭結束點";
 "player.menu.skip.set_outro_start" = "將目前位置設為本季片尾開始點";
-"player.menu.speed.item" = "%.2gx 倍速";
+"player.menu.speed.item" = "%.3gx 倍速";
 "player.menu.speed.title" = "選擇播放速度";
 "player.menu.toggle_fullscreen" = "切換全螢幕（F）";
 "player.menu.view_logs" = "查看執行記錄（L）";
@@ -1031,7 +1035,6 @@
 "server.toggle.013" = "顯示伺服器圖示";
 "server.toggle.014" = "顯示觀看時間";
 "server.toggle.015" = "顯示搜尋欄位";
-"server.toggle.016" = "卡片光暈質感";
 "server.type.feiniu.full" = "飛牛影視（fnOS）";
 "server.type.feiniu.short" = "飛牛影視";
 "server.type.uhdNative" = "UHDNow 原生 API";
@@ -1077,7 +1080,6 @@
 "settings.label.014" = "預設資料夾";
 "settings.label.015" = "進入「檔案」頁面時預設開啟的資料夾";
 "settings.label.017" = "外觀模式";
-"settings.label.018" = "主題強調色";
 "settings.label.019" = "介面與顯示";
 "settings.label.026" = "透過 VideoToolbox 硬體加速解碼 HEVC / H.264 影片";
 "settings.label.027" = "預設優先版本選擇";
@@ -1152,9 +1154,9 @@
 "settings.toast.072" = "已清除暫存快取";
 "settings.toast.084" = "已清除圖片與中繼資料快取";
 "settings.toggle.020" = "預設收合側邊欄";
-"settings.toggle.021" = "介面透明材質";
 "settings.toggle.022" = "卡片顯示評分";
 "settings.toggle.023" = "顯示媒體規格統計";
+"settings.toggle.shelfScrollButtons" = "列表左右翻頁按鈕";
 "settings.toggle.025" = "使用硬體解碼";
 "settings.toggle.031" = "播放頁面顯示剩餘時間";
 "settings.toggle.037" = "自動跳過片頭片尾";
@@ -1294,18 +1296,11 @@
 "tab.search" = "搜尋";
 "tab.servers" = "伺服器";
 "tab.settings" = "設定";
-"theme.accent.appleMusicRed" = "經典音樂紅";
-"theme.accent.blue" = "經典藍";
-"theme.accent.cyan" = "極光青";
-"theme.accent.green" = "翡翠綠";
-"theme.accent.indigo" = "深空靛";
-"theme.accent.monochrome" = "純黑白極簡";
-"theme.accent.orange" = "活力橙";
-"theme.accent.pink" = "櫻花粉";
-"theme.accent.purple" = "霓虹紫";
 "theme.appearance.auto" = "跟隨系統";
-"theme.appearance.dark" = "深色模式";
-"theme.appearance.light" = "淺色模式（預設）";
+"theme.appearance.dark" = "暗色";
+"theme.appearance.darkFrosted" = "暗色磨砂";
+"theme.appearance.light" = "淺色";
+"theme.appearance.lightFrosted" = "淺色磨砂";
 "time.ago.days" = "%@天前";
 "time.ago.hours" = "%@小時前";
 "time.ago.justWatched" = "剛剛觀看";
@@ -1791,9 +1786,8 @@
 "player.sdrToHdr.vivid" = "鮮明";
 "player.superFrame.title" = "超幀";
 "player.superFrame.off" = "關閉";
-"player.superFrame.low" = "柔和";
-"player.superFrame.medium" = "標準";
-"player.superFrame.high" = "極致";
+"player.superFrame.fps60" = "60 fps";
+"player.superFrame.fps120" = "120 fps";
 "player.superFrame.unavailable" = "目前裝置或功耗狀態無法使用";
 "player.enhancement.section" = "畫質增強";
 
@@ -1808,3 +1802,45 @@
 "player.statsHud.status.active" = "運行中";
 "player.statsHud.status.bypassed" = "已旁路";
 "player.statsHud.status.off" = "已關閉";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "光流超幀";
+"player.superFrame.engine.aiRIFE" = "AI 超幀 (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "AI 超幀 (需下載模型...)";
+"player.superFrame.engine.aiUnsupported" = "AI 超幀 (不支援)";
+"player.superFrame.targetFPS" = "目標幀率";
+"player.superFrame.status.downloading" = "AI 模型下載中 (%d%% · 目前暫用光流)";
+"player.superFrame.status.verifying" = "AI 模型驗證中 (目前暫用光流)";
+"player.superFrame.status.downloadFailed" = "AI 模型下載失敗 (目前暫用光流)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "目前裝置不支援 AI，自動使用光流";
+"player.superFrame.action.cancelDownload" = "取消模型下載";
+"player.superFrame.summary.ai" = "AI 超幀 · %@";
+"player.superFrame.summary.optical" = "光流超幀 · %@";
+"player.superFrame.summary.opticalFallback" = "光流 · %@";
+"player.statsHud.superFrameEngine" = "補幀引擎";
+"player.statsHud.rifeInferenceMs" = "RIFE 推論耗時";
+"player.statsHud.rifeFallback" = "AI 回退原因";
+
+/* Super Resolution (MetalFX / Anime4K) */
+"player.superResolution.title" = "超解析";
+"player.superResolution.off" = "關閉";
+"player.superResolution.engine.metalFX" = "Apple MetalFX";
+"player.superResolution.engine.metalFXUnsupported" = "Apple MetalFX (不支援)";
+"player.superResolution.engine.anime4K" = "Anime4K";
+"player.superResolution.engine.anime4KUnsupported" = "Anime4K (不支援)";
+"player.superResolution.anime4K.presetSection" = "Anime4K 模式";
+"player.superResolution.anime4K.modeA" = "模式 A (銳利還原)";
+"player.superResolution.anime4K.modeB" = "模式 B (柔和均衡)";
+"player.superResolution.anime4K.modeC" = "模式 C (降噪超解析)";
+"player.superResolution.anime4K.modeA.short" = "模式 A";
+"player.superResolution.anime4K.modeB.short" = "模式 B";
+"player.superResolution.anime4K.modeC.short" = "模式 C";
+"player.superResolution.status.metalFXUnsupported" = "目前裝置不支援 MetalFX，可使用 Anime4K";
+"player.superResolution.unavailable" = "目前裝置或功耗狀態不支援超解析";
+"player.superResolution.summary.metalFX" = "MetalFX";
+"player.superResolution.summary.anime4K" = "Anime4K · %@";
+"player.statsHud.section.superResolution" = "超解析 (SR)";
+"player.statsHud.srEngine" = "超解析引擎";
+"player.statsHud.srOutput" = "輸出解析度";
+"player.statsHud.srGpuMs" = "超解析耗時";
+"player.statsHud.srMemory" = "超解析顯存";

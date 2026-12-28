@@ -78,9 +78,13 @@
 "color.level.low" = "低";
 "color.level.medium" = "中";
 "color.level.off" = "オフ";
+"color.look.anime" = "アニメビビッド";
+"color.look.bright" = "明るくクリア";
 "color.look.bwFilm" = "モノクロフィルム";
+"color.look.cinemaWarm" = "シネマ鮮やか";
 "color.look.highContrastBW" = "ハイコントラストモノクロ";
 "color.look.original" = "オリジナルマッピング";
+"color.look.vivid" = "鮮明・ビビッド";
 "color.mode.auto" = "自動";
 "color.summary.boost" = "強調（%@）";
 "color.texture.filmGrain" = "フィルムグレイン";
@@ -847,7 +851,7 @@
 "player.menu.skip.section" = "オープニング・エンディングとシーズン記憶";
 "player.menu.skip.set_intro_end" = "現在位置をこのシーズンのオープニング終了に設定";
 "player.menu.skip.set_outro_start" = "現在位置をこのシーズンのエンディング開始に設定";
-"player.menu.speed.item" = "%.2gx 倍速";
+"player.menu.speed.item" = "%.3gx 倍速";
 "player.menu.speed.title" = "再生速度を選択";
 "player.menu.toggle_fullscreen" = "フルスクリーンを切り替え（F）";
 "player.menu.view_logs" = "実行ログを表示（L）";
@@ -1031,7 +1035,6 @@
 "server.toggle.013" = "サーバーアイコンを表示";
 "server.toggle.014" = "視聴時間を表示";
 "server.toggle.015" = "検索フィールドを表示";
-"server.toggle.016" = "カードのグロー効果";
 "server.type.feiniu.full" = "飛牛影視（fnOS）";
 "server.type.feiniu.short" = "飛牛影視";
 "server.type.uhdNative" = "UHDNow ネイティブ API";
@@ -1077,7 +1080,6 @@
 "settings.label.014" = "デフォルトのフォルダ";
 "settings.label.015" = "「ファイル」ページを開いたときにデフォルトで表示するフォルダ";
 "settings.label.017" = "外観モード";
-"settings.label.018" = "アクセントカラー";
 "settings.label.019" = "インターフェイスと表示";
 "settings.label.026" = "VideoToolbox のハードウェアアクセラレーションで HEVC / H.264 動画をデコード";
 "settings.label.027" = "優先するデフォルトのバージョン";
@@ -1152,9 +1154,9 @@
 "settings.toast.072" = "一時キャッシュを消去しました";
 "settings.toast.084" = "画像とメタデータのキャッシュを消去しました";
 "settings.toggle.020" = "サイドバーをデフォルトで折りたたむ";
-"settings.toggle.021" = "透明素材のインターフェイス";
 "settings.toggle.022" = "カードに評価を表示";
 "settings.toggle.023" = "メディア仕様の統計を表示";
+"settings.toggle.shelfScrollButtons" = "リストの左右スクロールボタン";
 "settings.toggle.025" = "ハードウェアデコードを使用";
 "settings.toggle.031" = "再生画面に残り時間を表示";
 "settings.toggle.037" = "オープニングとエンディングを自動スキップ";
@@ -1294,18 +1296,11 @@
 "tab.search" = "検索";
 "tab.servers" = "サーバー";
 "tab.settings" = "設定";
-"theme.accent.appleMusicRed" = "クラシックミュージックレッド";
-"theme.accent.blue" = "クラシックブルー";
-"theme.accent.cyan" = "オーロラシアン";
-"theme.accent.green" = "エメラルドグリーン";
-"theme.accent.indigo" = "ディープスペースインディゴ";
-"theme.accent.monochrome" = "モノクロミニマル";
-"theme.accent.orange" = "ビビッドオレンジ";
-"theme.accent.pink" = "サクラピンク";
-"theme.accent.purple" = "ネオンパープル";
-"theme.appearance.auto" = "システムに従う";
-"theme.appearance.dark" = "ダークモード";
-"theme.appearance.light" = "ライトモード（デフォルト）";
+"theme.appearance.auto" = "システム";
+"theme.appearance.dark" = "ダーク";
+"theme.appearance.darkFrosted" = "ダークフロスト";
+"theme.appearance.light" = "ライト";
+"theme.appearance.lightFrosted" = "ライトフロスト";
 "time.ago.days" = "%@日前";
 "time.ago.hours" = "%@時間前";
 "time.ago.justWatched" = "たった今視聴";
@@ -1791,9 +1786,8 @@
 "player.sdrToHdr.vivid" = "ビビッド";
 "player.superFrame.title" = "フレーム補間";
 "player.superFrame.off" = "オフ";
-"player.superFrame.low" = "スムーズ";
-"player.superFrame.medium" = "標準";
-"player.superFrame.high" = "ウルトラ";
+"player.superFrame.fps60" = "60 fps";
+"player.superFrame.fps120" = "120 fps";
 "player.superFrame.unavailable" = "現在のGPUまたは温度状態では利用できません";
 "player.enhancement.section" = "画質強化";
 
@@ -1808,3 +1802,45 @@
 "player.statsHud.status.active" = "有効";
 "player.statsHud.status.bypassed" = "バイパス中";
 "player.statsHud.status.off" = "オフ";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "オプティカルフロー補間";
+"player.superFrame.engine.aiRIFE" = "AI フレーム補間 (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "AI フレーム補間 (モデル取得が必要...)";
+"player.superFrame.engine.aiUnsupported" = "AI フレーム補間 (非対応)";
+"player.superFrame.targetFPS" = "目標フレームレート";
+"player.superFrame.status.downloading" = "AI モデルをダウンロード中 (%d%% · オプティカルフロー使用中)";
+"player.superFrame.status.verifying" = "AI モデルを検証中 (オプティカルフロー使用中)";
+"player.superFrame.status.downloadFailed" = "AI モデルのダウンロードに失敗 (オプティカルフロー使用中)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "このデバイスは AI 非対応のため、オプティカルフローを使用します";
+"player.superFrame.action.cancelDownload" = "モデルのダウンロードを中止";
+"player.superFrame.summary.ai" = "AI 補間 · %@";
+"player.superFrame.summary.optical" = "オプティカルフロー · %@";
+"player.superFrame.summary.opticalFallback" = "光流フォールバック · %@";
+"player.statsHud.superFrameEngine" = "補間エンジン";
+"player.statsHud.rifeInferenceMs" = "RIFE 推論時間";
+"player.statsHud.rifeFallback" = "AI フォールバック理由";
+
+/* Super Resolution (MetalFX / Anime4K) */
+"player.superResolution.title" = "超解像";
+"player.superResolution.off" = "オフ";
+"player.superResolution.engine.metalFX" = "Apple MetalFX";
+"player.superResolution.engine.metalFXUnsupported" = "Apple MetalFX (非対応)";
+"player.superResolution.engine.anime4K" = "Anime4K";
+"player.superResolution.engine.anime4KUnsupported" = "Anime4K (非対応)";
+"player.superResolution.anime4K.presetSection" = "Anime4K モード";
+"player.superResolution.anime4K.modeA" = "モード A (シャープ復元)";
+"player.superResolution.anime4K.modeB" = "モード B (ソフトバランス)";
+"player.superResolution.anime4K.modeC" = "モード C (ノイズ低減・超解像)";
+"player.superResolution.anime4K.modeA.short" = "モード A";
+"player.superResolution.anime4K.modeB.short" = "モード B";
+"player.superResolution.anime4K.modeC.short" = "モード C";
+"player.superResolution.status.metalFXUnsupported" = "このデバイスは MetalFX に非対応です。Anime4K を使用できます";
+"player.superResolution.unavailable" = "現在のGPUまたは電力状態では超解像を利用できません";
+"player.superResolution.summary.metalFX" = "MetalFX";
+"player.superResolution.summary.anime4K" = "Anime4K · %@";
+"player.statsHud.section.superResolution" = "超解像 (SR)";
+"player.statsHud.srEngine" = "超解像エンジン";
+"player.statsHud.srOutput" = "出力解像度";
+"player.statsHud.srGpuMs" = "SR GPU 時間";
+"player.statsHud.srMemory" = "SR テクスチャメモリ";

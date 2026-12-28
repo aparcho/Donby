@@ -3,6 +3,7 @@ import Darwin
 import AppKit
 import SwiftUI
 import CryptoKit
+import Security
 import DonbyCore
 
 public enum AppUpdateState: Equatable, Sendable {
@@ -22,17 +23,19 @@ public final class AppUpdateManager: ObservableObject {
     public static let shared = AppUpdateManager()
     public static let githubLatestReleaseAPI = URL(string: "https://api.github.com/repos/aparcho/Donby/releases/latest")!
     public static let githubReleasesListAPI = URL(string: "https://api.github.com/repos/aparcho/Donby/releases?per_page=15")!
+    public static let githubReleasesAtomURL = URL(string: "https://github.com/aparcho/Donby/releases.atom")!
     public static let githubStaticManifestURL = URL(string: "https://github.com/aparcho/Donby/releases/latest/download/latest.json")!
     public static let githubReleasesPageURL = URL(string: "https://github.com/aparcho/Donby/releases")!
 
-    @Published public private(set) var state: AppUpdateState = .idle
-    @Published public private(set) var availableRelease: AppReleaseInfo? = nil
+    @Published public internal(set) var state: AppUpdateState = .idle
+    @Published public internal(set) var availableRelease: AppReleaseInfo? = nil
     @Published public var showUpdatePromptSheet: Bool = false
+    @Published public var hasPendingAutoPrompt: Bool = false
     public private(set) var isTerminatingForUpdate: Bool = false
 
     @AppStorage("donby.autoCheckForUpdates") public var autoCheckEnabled: Bool = true
     @AppStorage("donby.updateChannel") public var updateChannelRaw: String = AppUpdateChannel.stable.rawValue
-    @AppStorage("donby.lastUpdateCheckTimestamp") private var lastCheckTimestamp: Double = 0
+    @AppStorage("donby.lastUpdateCheckTimestamp") var lastCheckTimestamp: Double = 0
     @AppStorage("donby.skippedUpdateVersion") public var skippedVersion: String = ""
 
     public var updateChannel: AppUpdateChannel {
@@ -41,7 +44,10 @@ public final class AppUpdateManager: ObservableObject {
     }
 
     private var activeDownloadTask: Task<Void, Never>? = nil
-    private var didAutoCheckThisSession: Bool = false
+    var autoCheckLoopTask: Task<Void, Never>? = nil
+    var lastAutoCheckAttemptUptime: TimeInterval = 0
+    var lastAutoCheckSucceeded: Bool = false
+    var lastPromptedVersionInSession: String = ""
     public var onBeforeTerminationForUpdate: (@MainActor () -> Void)? = nil
 
     private init() {}
@@ -63,116 +69,10 @@ public final class AppUpdateManager: ObservableObject {
         }
     }
 
-    public func checkForUpdatesIfAutoEnabled() async {
-        guard autoCheckEnabled, !didAutoCheckThisSession else { return }
-        didAutoCheckThisSession = true
-        await checkForUpdates(manual: false)
-    }
-
-    public func checkForUpdates(manual: Bool) async {
-        guard !isBusy else { return }
-        state = .checking
-        if manual {
-            didAutoCheckThisSession = true
-        }
-
-        do {
-            guard let release = try await fetchLatestReleaseInfo() else {
-                lastCheckTimestamp = Date().timeIntervalSince1970
-                availableRelease = nil
-                state = .upToDate(currentVersion: Self.currentVersion)
-                return
-            }
-            lastCheckTimestamp = Date().timeIntervalSince1970
-
-            if AppVersionComparator.isVersion(release.version, newerThan: Self.currentVersion) {
-                availableRelease = release
-                state = .available(release)
-                DonbyLogger.shared.log("检测到 Donby 新版本 v\(release.version) (当前 v\(Self.currentVersion))", level: .info, subsystem: "Updater")
-                if !manual && release.version != skippedVersion {
-                    showUpdatePromptSheet = true
-                }
-            } else {
-                availableRelease = nil
-                state = .upToDate(currentVersion: Self.currentVersion)
-                DonbyLogger.shared.log("当前版本 v\(Self.currentVersion) 已是最新", level: .info, subsystem: "Updater")
-            }
-        } catch {
-            DonbyLogger.shared.log("检查更新失败: \(error.localizedDescription)", level: .warning, subsystem: "Updater")
-            if manual {
-                state = .error(message: L10n.f("update.error.checkFailed", "检查更新失败：%@", String(describing: error.localizedDescription)))
-            } else {
-                state = availableRelease.map { .available($0) } ?? .idle
-            }
-        }
-    }
-
-    private func fetchLatestReleaseInfo() async throws -> AppReleaseInfo? {
-        let preferredArch = DonbyAppInfo.preferredUpdateArchitecture
-
-        let channel = updateChannel
-        if channel == .prerelease {
-            var listReq = URLRequest(url: Self.githubReleasesListAPI, timeoutInterval: 10)
-            listReq.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-            listReq.setValue("2022-11-28", forHTTPHeaderField: "X-GitHub-Api-Version")
-            listReq.setValue("Donby/\(Self.currentVersion)", forHTTPHeaderField: "User-Agent")
-
-            if let (data, response) = try? await URLSession.shared.data(for: listReq),
-               let http = response as? HTTPURLResponse {
-                if http.statusCode == 404 {
-                    return nil
-                }
-                if (200...299).contains(http.statusCode),
-                   let parsed = try? AppVersionComparator.parseGitHubReleasesList(
-                       data: data,
-                       preferredArch: preferredArch,
-                       includePrereleases: true
-                   ),
-                   parsed.preferredUpdateAsset != nil {
-                    return parsed
-                }
-            }
-        }
-
-        var req = URLRequest(url: Self.githubLatestReleaseAPI, timeoutInterval: 10)
-        req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        req.setValue("2022-11-28", forHTTPHeaderField: "X-GitHub-Api-Version")
-        req.setValue("Donby/\(Self.currentVersion)", forHTTPHeaderField: "User-Agent")
-
-        if let (data, response) = try? await URLSession.shared.data(for: req),
-           let http = response as? HTTPURLResponse {
-            if http.statusCode == 404 {
-                return nil
-            }
-            if (200...299).contains(http.statusCode),
-               let parsed = try? AppVersionComparator.parseGitHubLatestRelease(data: data, preferredArch: preferredArch),
-               parsed.preferredUpdateAsset != nil {
-                return parsed
-            }
-        }
-
-        // Static release manifest fallback avoids REST API rate limits (403/429) and transient API issues
-        var staticReq = URLRequest(url: Self.githubStaticManifestURL, timeoutInterval: 12)
-        staticReq.setValue("Donby/\(Self.currentVersion)", forHTTPHeaderField: "User-Agent")
-        let (manifestData, manifestResp) = try await URLSession.shared.data(for: staticReq)
-        guard let http = manifestResp as? HTTPURLResponse else {
-            throw URLError(.badServerResponse)
-        }
-        if http.statusCode == 404 {
-            return nil
-        }
-        guard (200...299).contains(http.statusCode) else {
-            throw NSError(domain: "DonbyUpdater", code: http.statusCode, userInfo: [
-                NSLocalizedDescriptionKey: L10n.f("update.error.httpStatus", "GitHub 更新源返回状态码 %@", String(describing: http.statusCode))
-            ])
-        }
-        let parsedStatic = try AppVersionComparator.parseStaticManifestJSON(data: manifestData, preferredArch: preferredArch)
-        return parsedStatic.preferredUpdateAsset != nil ? parsedStatic : nil
-    }
-
     public func skipVersion(_ release: AppReleaseInfo) {
         skippedVersion = release.version
         showUpdatePromptSheet = false
+        hasPendingAutoPrompt = false
         if availableRelease?.version == release.version {
             availableRelease = nil
         }
@@ -204,12 +104,19 @@ public final class AppUpdateManager: ObservableObject {
         activeDownloadTask = Task { [weak self] in
             guard let self else { return }
             do {
-                let updatesDir = DonbyStoragePaths.cachesDirectoryURL
+                let updatesRoot = DonbyStoragePaths.cachesDirectoryURL
                     .appendingPathComponent("DonbyUpdates", isDirectory: true)
-                    .appendingPathComponent(release.tagName, isDirectory: true)
-
+                guard let destPackage = AppUpdateSecurityPolicy.validatedCacheURL(
+                    in: updatesRoot,
+                    tagName: release.tagName,
+                    assetName: asset.name
+                ) else {
+                    throw NSError(domain: "DonbyUpdater", code: -8, userInfo: [
+                        NSLocalizedDescriptionKey: L10n.t("update.error.invalidPath", "更新包路径或版本标签不安全，已拒绝下载")
+                    ])
+                }
+                let updatesDir = destPackage.deletingLastPathComponent()
                 try FileManager.default.createDirectory(at: updatesDir, withIntermediateDirectories: true)
-                let destPackage = updatesDir.appendingPathComponent(asset.name)
 
                 if !Self.verifyExistingCachedPackage(destPackage, expectedSize: asset.size) {
                     try? FileManager.default.removeItem(at: destPackage)
@@ -230,19 +137,30 @@ public final class AppUpdateManager: ObservableObject {
                 guard !Task.isCancelled else { return }
                 state = .verifying(release: release)
 
-                var expectedSHA = asset.expectedSHA256
+                var expectedSHA = AppUpdateSecurityPolicy.normalizedSHA256(asset.expectedSHA256)
                 if expectedSHA == nil, let checksumAsset = release.checksumAsset {
-                    let checksumText = try await Self.fetchChecksumText(from: checksumAsset.browserDownloadURL)
-                    expectedSHA = AppVersionComparator.parseSHA256Checksum(from: checksumText, matchingFileName: asset.name)
-                }
-                if let expectedSHA {
-                    let actualSHA = try Self.computeFileSHA256(url: destPackage)
-                    guard actualSHA == expectedSHA else {
+                    do {
+                        let checksumText = try await Self.fetchChecksumText(from: checksumAsset.browserDownloadURL)
+                        expectedSHA = AppUpdateSecurityPolicy.normalizedSHA256(
+                            AppVersionComparator.parseSHA256Checksum(from: checksumText, matchingFileName: asset.name)
+                        )
+                    } catch {
                         try? FileManager.default.removeItem(at: destPackage)
-                        throw NSError(domain: "DonbyUpdater", code: -2, userInfo: [
-                            NSLocalizedDescriptionKey: L10n.t("update.error.checksumMismatch", "安装包 SHA-256 校验未通过，已自动删除损坏文件")
-                        ])
+                        throw error
                     }
+                }
+                guard let expectedSHA else {
+                    try? FileManager.default.removeItem(at: destPackage)
+                    throw NSError(domain: "DonbyUpdater", code: -7, userInfo: [
+                        NSLocalizedDescriptionKey: L10n.t("update.error.checksumMissing", "未获取到安装包 SHA-256 校验值，已拒绝安装并删除文件")
+                    ])
+                }
+                let actualSHA = try Self.computeFileSHA256(url: destPackage)
+                guard AppUpdateSecurityPolicy.verifyChecksumPolicy(expectedSHA256: expectedSHA, actualSHA256: actualSHA) else {
+                    try? FileManager.default.removeItem(at: destPackage)
+                    throw NSError(domain: "DonbyUpdater", code: -2, userInfo: [
+                        NSLocalizedDescriptionKey: L10n.t("update.error.checksumMismatch", "安装包 SHA-256 校验未通过，已自动删除损坏文件")
+                    ])
                 }
 
                 guard !Task.isCancelled else { return }
@@ -263,8 +181,16 @@ public final class AppUpdateManager: ObservableObject {
             state = .error(message: L10n.t("update.error.packageMissing", "未找到已下载的安装包，请重新检查下载"))
             return
         }
+        let updatesRoot = DonbyStoragePaths.cachesDirectoryURL
+            .appendingPathComponent("DonbyUpdates", isDirectory: true)
+        guard AppUpdateSecurityPolicy.isSafeTagName(release.tagName),
+              AppUpdateSecurityPolicy.isContained(packageURL, within: updatesRoot) else {
+            state = .error(message: L10n.t("update.error.invalidPath", "更新包路径或版本标签不安全，已拒绝安装"))
+            return
+        }
 
         let isZipPackage = packageURL.pathExtension.lowercased() == "zip"
+        let expectedBundleID = Bundle.main.bundleIdentifier ?? "com.don.Donby"
 
         guard let targetAppURL = Self.currentWritableAppBundleURL() else {
             if isZipPackage {
@@ -299,6 +225,13 @@ public final class AppUpdateManager: ObservableObject {
                             NSLocalizedDescriptionKey: "Update package incompatible with current macOS: \(compatResult.reason ?? "unknown")"
                         ])
                     }
+                    let sigResult = Self.verifyAppBundleSignatureAndIdentity(at: extractedApp, expectedBundleID: expectedBundleID)
+                    guard sigResult.isValid else {
+                        try? FileManager.default.removeItem(at: stageDir)
+                        throw NSError(domain: "DonbyUpdater", code: -9, userInfo: [
+                            NSLocalizedDescriptionKey: L10n.f("update.error.signatureInvalid", "更新包签名或应用标识校验未通过：%@", sigResult.reason ?? "unknown")
+                        ])
+                    }
                     try Self.spawnDetachedAppReplacer(
                         sourceAppURL: extractedApp,
                         mountPointToDetach: nil,
@@ -325,6 +258,13 @@ public final class AppUpdateManager: ObservableObject {
                         Self.detachDMG(mountPoint: mountPoint)
                         throw NSError(domain: "DonbyUpdater", code: -6, userInfo: [
                             NSLocalizedDescriptionKey: "Update image incompatible with current macOS: \(compatResult.reason ?? "unknown")"
+                        ])
+                    }
+                    let sigResult = Self.verifyAppBundleSignatureAndIdentity(at: mountedApp, expectedBundleID: expectedBundleID)
+                    guard sigResult.isValid else {
+                        Self.detachDMG(mountPoint: mountPoint)
+                        throw NSError(domain: "DonbyUpdater", code: -9, userInfo: [
+                            NSLocalizedDescriptionKey: L10n.f("update.error.signatureInvalid", "更新包签名或应用标识校验未通过：%@", sigResult.reason ?? "unknown")
                         ])
                     }
                     try Self.spawnDetachedAppReplacer(
@@ -544,6 +484,43 @@ public final class AppUpdateManager: ObservableObject {
         return String(data: data, encoding: .utf8) ?? ""
     }
 
+    nonisolated private static func verifyAppBundleSignatureAndIdentity(
+        at appURL: URL,
+        expectedBundleID: String
+    ) -> (isValid: Bool, reason: String?) {
+        let infoPlistURL = appURL.appendingPathComponent("Contents/Info.plist")
+        guard let plistData = try? Data(contentsOf: infoPlistURL),
+              let plist = try? PropertyListSerialization.propertyList(from: plistData, format: nil) as? [String: Any],
+              let bundleID = plist["CFBundleIdentifier"] as? String,
+              !bundleID.isEmpty,
+              bundleID == expectedBundleID else {
+            return (false, "bundle identifier mismatch")
+        }
+
+        var staticCode: SecStaticCode?
+        let createStatus = SecStaticCodeCreateWithPath(appURL as CFURL, [], &staticCode)
+        guard createStatus == errSecSuccess, let code = staticCode else {
+            return (false, "failed to create static code object (OSStatus \(createStatus))")
+        }
+
+        let flags = SecCSFlags(rawValue: UInt32(kSecCSStrictValidate | kSecCSCheckNestedCode))
+        let validityStatus = SecStaticCodeCheckValidity(code, flags, nil)
+        guard validityStatus == errSecSuccess else {
+            return (false, "code signature invalid (OSStatus \(validityStatus))")
+        }
+
+        var infoCF: CFDictionary?
+        let infoStatus = SecCodeCopySigningInformation(code, SecCSFlags(rawValue: UInt32(kSecCSSigningInformation)), &infoCF)
+        guard infoStatus == errSecSuccess,
+              let info = infoCF as? [String: Any],
+              let signingID = info[kSecCodeInfoIdentifier as String] as? String,
+              signingID == expectedBundleID else {
+            return (false, "signing identifier mismatch")
+        }
+
+        return (true, nil)
+    }
+
     nonisolated private static func computeFileSHA256(url: URL) throws -> String {
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
@@ -661,6 +638,14 @@ public final class AppUpdateManager: ObservableObject {
         BACKUP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/donby-backup.XXXXXX" 2>/dev/null || echo "/tmp/donby-backup-$$")"
         mkdir -p "$BACKUP_DIR" 2>/dev/null || true
         BACKUP_CONTENTS="${BACKUP_DIR}/Contents"
+
+        # Verify source signature again right before replacing target (TOCTOU guard)
+        if [ -x /usr/bin/codesign ] && ! /usr/bin/codesign --verify --deep --strict "$SOURCE_APP" >/dev/null 2>&1; then
+            [ -n "$CLEANUP_DIR" ] && rm -rf "$CLEANUP_DIR" >/dev/null 2>&1 || true
+            [ -n "$MOUNT_POINT" ] && hdiutil detach "$MOUNT_POINT" -quiet >/dev/null 2>&1 || true
+            /usr/bin/open "$TARGET_APP"
+            exit 1
+        fi
 
         # Preserve top-level /Applications/Donby.app directory inode so macOS Dock never creates a second tile
         mkdir -p "$TARGET_APP" 2>/dev/null || true

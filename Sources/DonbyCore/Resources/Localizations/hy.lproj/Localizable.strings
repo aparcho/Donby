@@ -78,9 +78,13 @@
 "color.level.low" = "Ցածր";
 "color.level.medium" = "Միջին";
 "color.level.off" = "Անջատված";
+"color.look.anime" = "Անիմե վառ";
+"color.look.bright" = "Պայծառ և հստակ";
 "color.look.bwFilm" = "Սև-սպիտակ ժապավեն";
+"color.look.cinemaWarm" = "Կինո վառ";
 "color.look.highContrastBW" = "Կոնտրաստ սև-սպիտակ";
 "color.look.original" = "Բնօրինակ";
+"color.look.vivid" = "Վառ";
 "color.mode.auto" = "Ավտոմատ";
 "color.summary.boost" = "Ուժեղացում (%@)";
 "color.texture.filmGrain" = "Ժապավենի հատիկավորություն";
@@ -847,7 +851,7 @@
 "player.menu.skip.section" = "Ներածություն, վերջնագրեր և հիշողություն";
 "player.menu.skip.set_intro_end" = "Նշել որպես ներածության ավարտ";
 "player.menu.skip.set_outro_start" = "Նշել որպես վերջնագրերի սկիզբ";
-"player.menu.speed.item" = "%.2gx";
+"player.menu.speed.item" = "%.3gx";
 "player.menu.speed.title" = "Նվագարկման արագություն";
 "player.menu.toggle_fullscreen" = "Լիաէկրան (F)";
 "player.menu.view_logs" = "Դիտել մատյանը (L)";
@@ -1031,7 +1035,6 @@
 "server.toggle.013" = "Ցույց տալ սերվերի պատկերակը";
 "server.toggle.014" = "Ցույց տալ դիտման ժամանակը";
 "server.toggle.015" = "Ցույց տալ որոնման դաշտը";
-"server.toggle.016" = "Քարտի փայլի էֆեկտ";
 "server.type.feiniu.full" = "fnOS Video (fnOS)";
 "server.type.feiniu.short" = "fnOS Video";
 "server.type.uhdNative" = "UHDNow բնիկ API";
@@ -1077,7 +1080,6 @@
 "settings.label.014" = "Լռելյայն թղթապանակ";
 "settings.label.015" = "«Ֆայլեր» էջում լռելյայն բացվող թղթապանակը";
 "settings.label.017" = "Արտաքին տեսք";
-"settings.label.018" = "Շեշտադրման գույն";
 "settings.label.019" = "Ինտերֆեյս և ցուցադրում";
 "settings.label.026" = "HEVC / H.264 վիդեոյի սարքային ապակոդավորում VideoToolbox-ով";
 "settings.label.027" = "Նախընտրելի տարբերակ";
@@ -1152,9 +1154,9 @@
 "settings.toast.072" = "Ժամանակավոր քեշը մաքրվեց";
 "settings.toast.084" = "Պատկերների և մետատվյալների քեշը մաքրվեց";
 "settings.toggle.020" = "Լռելյայն ծալել կողագոտին";
-"settings.toggle.021" = "Թափանցիկ նյութեր";
 "settings.toggle.022" = "Գնահատականներ քարտերին";
 "settings.toggle.023" = "Ցույց տալ մեդիայի բնութագրերը";
+"settings.toggle.shelfScrollButtons" = "Ցանկերի ձախ/աջ թերթման կոճակներ";
 "settings.toggle.025" = "Սարքային ապակոդավորում";
 "settings.toggle.031" = "Ցույց տալ մնացած ժամանակը";
 "settings.toggle.037" = "Ավտոմատ բաց թողնել ներածությունը և վերջնագրերը";
@@ -1294,18 +1296,11 @@
 "tab.search" = "Որոնում";
 "tab.servers" = "Սերվերներ";
 "tab.settings" = "Կարգավորումներ";
-"theme.accent.appleMusicRed" = "Դասական կարմիր";
-"theme.accent.blue" = "Դասական կապույտ";
-"theme.accent.cyan" = "Բևեռափայլ";
-"theme.accent.green" = "Զմրուխտ";
-"theme.accent.indigo" = "Խոր ինդիգո";
-"theme.accent.monochrome" = "Սև-սպիտակ";
-"theme.accent.orange" = "Նարնջագույն";
-"theme.accent.pink" = "Բալենու վարդագույն";
-"theme.accent.purple" = "Նեոնային մանուշակագույն";
 "theme.appearance.auto" = "Համակարգային";
 "theme.appearance.dark" = "Մուգ";
-"theme.appearance.light" = "Բաց (լռելյայն)";
+"theme.appearance.darkFrosted" = "Մուգ ապակի";
+"theme.appearance.light" = "Բաց";
+"theme.appearance.lightFrosted" = "Բաց ապակի";
 "time.ago.days" = "%@ օր առաջ";
 "time.ago.hours" = "%@ ժ առաջ";
 "time.ago.justWatched" = "Հենց նոր դիտված";
@@ -1791,9 +1786,8 @@
 "player.sdrToHdr.vivid" = "Վառ";
 "player.superFrame.title" = "Սուպեր կադր";
 "player.superFrame.off" = "Անջատված";
-"player.superFrame.low" = "Սահուն";
-"player.superFrame.medium" = "Ստանդարտ";
-"player.superFrame.high" = "Ուլտրա";
+"player.superFrame.fps60" = "60 fps";
+"player.superFrame.fps120" = "120 fps";
 "player.superFrame.unavailable" = "Անհասանելի է ընթացիկ GPU-ի կամ ջերմաստիճանի դեպքում";
 "player.enhancement.section" = "Պատկերի բարելավում";
 
@@ -1808,3 +1802,45 @@
 "player.statsHud.status.active" = "ԱԿՏԻՎ";
 "player.statsHud.status.bypassed" = "ՇՐՋԱՆՑՎԱԾ";
 "player.statsHud.status.off" = "ԱՆՋԱՏՎԱԾ";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "Օպտիկական հոսքի Սուպեր կադր";
+"player.superFrame.engine.aiRIFE" = "AI Սուպեր կադր (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "AI Սուպեր կադր (Անհրաժեշտ է ներբեռնել մոդելը...)";
+"player.superFrame.engine.aiUnsupported" = "AI Սուպեր կադր (Չի աջակցվում)";
+"player.superFrame.targetFPS" = "Թիրախային կադրերի հաճախականություն";
+"player.superFrame.status.downloading" = "AI մոդելի ներբեռնում (%d%% · օգտագործվում է օպտիկական հոսք)";
+"player.superFrame.status.verifying" = "AI մոդելի ստուգում (օգտագործվում է օպտիկական հոսք)";
+"player.superFrame.status.downloadFailed" = "AI մոդելի ներբեռնումը ձախողվեց (օգտագործվում է օպտիկական հոսք)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "Սարքը չի աջակցում AI, ավտոմատ օգտագործվում է օպտիկական հոսք";
+"player.superFrame.action.cancelDownload" = "Չեղարկել մոդելի ներբեռնումը";
+"player.superFrame.summary.ai" = "AI Սուպեր կադր · %@";
+"player.superFrame.summary.optical" = "Օպտիկական հոսք · %@";
+"player.superFrame.summary.opticalFallback" = "Օպտիկական հոսք · %@";
+"player.statsHud.superFrameEngine" = "Ինտերպոլյացիայի շարժիչ";
+"player.statsHud.rifeInferenceMs" = "RIFE հաշվարկի ժամանակ";
+"player.statsHud.rifeFallback" = "AI հետընթացի պատճառ";
+
+/* Super Resolution (MetalFX / Anime4K) */
+"player.superResolution.title" = "Գերլուծաչափ";
+"player.superResolution.off" = "Անջատված";
+"player.superResolution.engine.metalFX" = "Apple MetalFX";
+"player.superResolution.engine.metalFXUnsupported" = "Apple MetalFX (Չի աջակցվում)";
+"player.superResolution.engine.anime4K" = "Anime4K";
+"player.superResolution.engine.anime4KUnsupported" = "Anime4K (Չի աջակցվում)";
+"player.superResolution.anime4K.presetSection" = "Anime4K ռեժիմ";
+"player.superResolution.anime4K.modeA" = "Ռեժիմ A (Հստակ վերականգնում)";
+"player.superResolution.anime4K.modeB" = "Ռեժիմ B (Փափուկ հավասարակշռված)";
+"player.superResolution.anime4K.modeC" = "Ռեժիմ C (Աղմկահանում և մեծացում)";
+"player.superResolution.anime4K.modeA.short" = "Ռեժիմ A";
+"player.superResolution.anime4K.modeB.short" = "Ռեժիմ B";
+"player.superResolution.anime4K.modeC.short" = "Ռեժիմ C";
+"player.superResolution.status.metalFXUnsupported" = "MetalFX-ը չի աջակցվում այս սարքում; հասանելի է Anime4K-ը";
+"player.superResolution.unavailable" = "Գերլուծաչափն անհասանելի է ընթացիկ GPU-ի կամ էներգախնայման վիճակում";
+"player.superResolution.summary.metalFX" = "MetalFX";
+"player.superResolution.summary.anime4K" = "Anime4K · %@";
+"player.statsHud.section.superResolution" = "Գերլուծաչափ (SR)";
+"player.statsHud.srEngine" = "Մեծացման շարժիչ";
+"player.statsHud.srOutput" = "Ելքային լուծաչափ";
+"player.statsHud.srGpuMs" = "SR GPU ժամանակ";
+"player.statsHud.srMemory" = "SR տեքստուրայի հիշող.";

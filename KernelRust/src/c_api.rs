@@ -1,5 +1,5 @@
 #[path = "subtitle/async_worker.rs"]
-mod sub_async_worker;
+pub(crate) mod sub_async_worker;
 
 use crate::abi::{
     CGImageRef, CVPixelBufferRef, DKChapterInfo, DKCustomIOAbortCallback, DKCustomIOCloseCallback,
@@ -107,6 +107,13 @@ pub unsafe extern "C" fn dk_player_pause(player: *mut DKPlayer) {
     let guard = ReaderGuard::acquire(player);
     let Some(p) = guard.player else { return };
     p.pause();
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dk_player_notify_audio_route_change(player: *mut DKPlayer) {
+    let guard = ReaderGuard::acquire(player);
+    let Some(p) = guard.player else { return };
+    p.notify_audio_route_change();
 }
 
 #[no_mangle]
@@ -378,13 +385,6 @@ pub unsafe extern "C" fn dk_player_set_secondary_subtitle_time_scale(
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn dk_player_get_secondary_subtitle_time_scale(player: *mut DKPlayer) -> f64 {
-    let guard = ReaderGuard::acquire(player);
-    let Some(p) = guard.player else { return 1.0 };
-    p.sub_mtx.lock().map(|s| s.secondary_time_scale).unwrap_or(1.0)
-}
-
-#[no_mangle]
 pub unsafe extern "C" fn dk_player_acquire_frame(
     player: *mut DKPlayer,
     out_pts: *mut f64,
@@ -393,6 +393,21 @@ pub unsafe extern "C" fn dk_player_acquire_frame(
     let guard = ReaderGuard::acquire(player);
     let Some(p) = guard.player else { return ptr::null_mut() };
     p.acquire_frame(out_pts, out_color)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dk_player_peek_future_frame(
+    player: *mut DKPlayer,
+    index: i32,
+    out_pts: *mut f64,
+    out_color: *mut DKGpuColorUniforms,
+) -> CVPixelBufferRef {
+    if index < 0 {
+        return ptr::null_mut();
+    }
+    let guard = ReaderGuard::acquire(player);
+    let Some(p) = guard.player else { return ptr::null_mut() };
+    p.peek_future_frame(index as usize, out_pts, out_color)
 }
 
 #[no_mangle]

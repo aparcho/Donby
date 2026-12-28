@@ -3,6 +3,34 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
+FAST_INSTALL=0
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --fast)
+            FAST_INSTALL=1
+            ;;
+        -h|--help)
+            echo "Usage: $0 [--fast]"
+            echo "  --fast   Reuse dev.sh Swift debug cache (with -O3 Release Rust/C11 kernel) for ~1.5s local hot-install."
+            exit 0
+            ;;
+        *)
+            echo "ERROR: Unexpected argument: $1" >&2
+            exit 1
+            ;;
+    esac
+    shift
+done
+
+if [ "$FAST_INSTALL" = "1" ]; then
+    if [ -n "${CI:-}" ] || [ "${DONBY_STRICT_DYLIB_COMPAT:-0}" = "1" ]; then
+        echo "ERROR: --fast (debug Swift hot-install) cannot be used in CI or strict release packaging." >&2
+        exit 1
+    fi
+    DONBY_BUILD_CONFIG="debug"
+    DONBY_STRIP_BINARY="0"
+fi
+
 DEV_DIR="$(xcode-select -p 2>/dev/null || true)"
 if [ -n "${DONBY_SDK_PATH:-}" ] && [ -d "${DONBY_SDK_PATH}" ]; then
     SDK_PATH="${DONBY_SDK_PATH}"
@@ -28,6 +56,21 @@ HOST_ARCH="$(uname -m)"
 export DONBY_ARCH="${DONBY_ARCH:-$HOST_ARCH}"
 export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-13.0}"
 
+# Auto-select an installed isolated compat deps prefix on macOS > DONBY_MAX_DYLIB_MINOS
+# locally so ./build_app.sh, ./scripts/dev.sh, and ./scripts/package_dmg.sh always share the
+# same Package.swift DonbyKernelC flags and never thrash the SwiftPM build cache or dylibs.
+if [ -z "${CI:-}" ] && [ -z "${DONBY_DEPS_PREFIX:-}" ] && [ "$DONBY_ARCH" != "universal" ]; then
+    HOST_MACOS_VERSION="$(sw_vers -productVersion 2>/dev/null || echo "0.0")"
+    HOST_MACOS_MAJOR="${HOST_MACOS_VERSION%%.*}"
+    MAX_COMPAT_MAJOR="${DONBY_MAX_DYLIB_MINOS:-15}"
+    if [ "${HOST_MACOS_MAJOR:-0}" -gt "$MAX_COMPAT_MAJOR" ]; then
+        DEFAULT_COMPAT_PREFIX="${DONBY_COMPAT_DEPS_ROOT:-${HOME}/donby-deps-${DONBY_ARCH}}/donby-prefix"
+        if [ -f "${DEFAULT_COMPAT_PREFIX}/include/libavcodec/avcodec.h" ] && [ -e "${DEFAULT_COMPAT_PREFIX}/lib/libavcodec.dylib" ]; then
+            export DONBY_DEPS_PREFIX="${DEFAULT_COMPAT_PREFIX}"
+        fi
+    fi
+fi
+
 SWIFT_ARCH_ARGS=()
 if [ "$DONBY_ARCH" = "universal" ]; then
     SWIFT_ARCH_ARGS=(--arch arm64 --arch x86_64)
@@ -35,9 +78,19 @@ elif [ "$DONBY_ARCH" != "$HOST_ARCH" ]; then
     SWIFT_ARCH_ARGS=(--arch "$DONBY_ARCH")
 fi
 
+# Isolate SwiftPM scratch-path for local cross-arch builds (e.g. x86_64 on arm64) so
+# release.yaml / build.db never overwrite and invalidate the host arm64 incremental cache.
+SCRATCH_DIR="$(pwd)/.build"
+SCRATCH_ARGS=()
+if [ -z "${CI:-}" ] && [ "$DONBY_ARCH" != "$HOST_ARCH" ]; then
+    SCRATCH_DIR="$(pwd)/.build/scratch-${DONBY_ARCH}"
+    SCRATCH_ARGS=(--scratch-path "$SCRATCH_DIR")
+fi
+
 BUILD_CONFIG="${DONBY_BUILD_CONFIG:-release}"
+SWIFT_BUILD_HELP="$(swift build --help 2>/dev/null || true)"
 BUILD_SYS_ARGS=()
-if swift build --help 2>/dev/null | grep -q -- '--build-system'; then
+if echo "$SWIFT_BUILD_HELP" | grep -q -- '--build-system'; then
     DEFAULT_BUILD_SYSTEM="native"
     if grep -q "SwiftUIMacros" "${SDK_PATH}/System/Library/Frameworks/SwiftUICore.framework/Versions/A/Modules/SwiftUICore.swiftmodule/"*.swiftinterface 2>/dev/null; then
         DEFAULT_BUILD_SYSTEM="swiftbuild"
@@ -47,17 +100,72 @@ fi
 
 SWIFT_OPT_ARGS=()
 if [ "$BUILD_CONFIG" = "release" ] && [ "${DONBY_WMO:-0}" != "1" ]; then
-    # Multi-core incremental -O avoids single-threaded WMO stalls on 1-file edits (~46s -> ~2s)
+    # Multi-core incremental -O is faster on both cold and incremental builds and enables CI caching
     SWIFT_OPT_ARGS=(-Xswiftc -no-whole-module-optimization -Xswiftc -incremental)
 fi
 
-echo "==> Building Rust playback kernel (libdonby_kernel.a, arch=${DONBY_ARCH})..."
+if [ "${DONBY_DEBUG_SYMBOLS:-0}" != "1" ]; then
+    if echo "$SWIFT_BUILD_HELP" | grep -q -- '-debug-info-format'; then
+        SWIFT_OPT_ARGS+=(-debug-info-format none)
+    fi
+    if echo "$SWIFT_BUILD_HELP" | grep -q -- '--disable-index-store'; then
+        SWIFT_OPT_ARGS+=(--disable-index-store)
+    fi
+fi
+
+MODULE_CACHE_DIR="$(pwd)/.build/ModuleCache-${DONBY_ARCH}"
+mkdir -p "$MODULE_CACHE_DIR"
+SWIFT_OPT_ARGS+=(
+    -Xswiftc -module-cache-path -Xswiftc "$MODULE_CACHE_DIR"
+    -Xcc "-fmodules-cache-path=${MODULE_CACHE_DIR}"
+)
+
+# Align debug SwiftPM flags with scripts/dev.sh so `--fast` / debug app builds reuse
+# the exact .build/debug.yaml cache populated by `./scripts/dev.sh build` & `test`.
+STRIP_DEV_RPATHS=()
+if [ "$BUILD_CONFIG" = "debug" ] && [ "$DONBY_ARCH" = "$HOST_ARCH" ]; then
+    CLT_FW="/Library/Developer/CommandLineTools/Library/Developer/Frameworks"
+    if [ -d "${CLT_FW}/Testing.framework" ]; then
+        SWIFT_OPT_ARGS+=(
+            -Xswiftc -F -Xswiftc "$CLT_FW"
+            -Xlinker -F -Xlinker "$CLT_FW"
+            -Xlinker -rpath -Xlinker "$CLT_FW"
+        )
+        STRIP_DEV_RPATHS+=("$CLT_FW")
+    fi
+    if [ -n "${DONBY_DEPS_PREFIX:-}" ]; then
+        COMPAT_ROOT="$(cd "$(dirname "${DONBY_DEPS_PREFIX}")" 2>/dev/null && pwd)"
+        if [ -d "${COMPAT_ROOT}/lib" ]; then
+            SWIFT_OPT_ARGS+=(-Xlinker -rpath -Xlinker "${COMPAT_ROOT}/lib")
+            STRIP_DEV_RPATHS+=("${COMPAT_ROOT}/lib")
+        fi
+    fi
+fi
+
+echo "==> Building Rust playback kernel (build_kernel/${DONBY_ARCH}/libdonby_kernel.a)..."
 ./build_kernel.sh
 
-echo "==> Building Donby (${BUILD_CONFIG}, arch=${DONBY_ARCH}) binary..."
-swift build "${BUILD_SYS_ARGS[@]}" "${SWIFT_ARCH_ARGS[@]}" --sdk "$SDK_PATH" -c "$BUILD_CONFIG" "${SWIFT_OPT_ARGS[@]}"
+# Derive SwiftPM bin dir directly to avoid an extra manifest parse (~1-6s per build).
+BIN_DIR=""
+if [ "$DONBY_ARCH" != "universal" ]; then
+    BIN_DIR="${SCRATCH_DIR}/${DONBY_ARCH}-apple-macosx/${BUILD_CONFIG}"
+fi
+KERNEL_LIB="build_kernel/${DONBY_ARCH}/libdonby_kernel.a"
+if [ -n "$BIN_DIR" ]; then
+    BIN_PATH="${BIN_DIR}/Donby"
+    if [ -f "$KERNEL_LIB" ] && [ -f "$BIN_PATH" ] && [ "$KERNEL_LIB" -nt "$BIN_PATH" ]; then
+        echo "==> Kernel staticlib updated; forcing Donby executable relink..."
+        rm -f "$BIN_PATH"
+    fi
+fi
 
-BIN_PATH="$(swift build "${BUILD_SYS_ARGS[@]}" "${SWIFT_ARCH_ARGS[@]}" --sdk "$SDK_PATH" -c "$BUILD_CONFIG" --show-bin-path)/Donby"
+echo "==> Building Donby (${BUILD_CONFIG}, arch=${DONBY_ARCH}) binary..."
+swift build "${SCRATCH_ARGS[@]}" "${BUILD_SYS_ARGS[@]}" "${SWIFT_ARCH_ARGS[@]}" --sdk "$SDK_PATH" -c "$BUILD_CONFIG" "${SWIFT_OPT_ARGS[@]}"
+
+if [ -z "$BIN_DIR" ] || [ ! -f "${BIN_DIR}/Donby" ]; then
+    BIN_DIR="$(swift build "${SCRATCH_ARGS[@]}" "${BUILD_SYS_ARGS[@]}" "${SWIFT_ARCH_ARGS[@]}" --sdk "$SDK_PATH" -c "$BUILD_CONFIG" --show-bin-path)"
+fi
+BIN_PATH="${BIN_DIR}/Donby"
 APP_DIR="${DONBY_APP_DIR:-/Applications/Donby.app}"
 
 # Always remove any stray workspace ./Donby.app so LaunchServices & Dock never see two Donby.app bundles
@@ -77,30 +185,53 @@ if [ "${FORCE_BUNDLE_DYLIBS:-0}" = "1" ]; then
     rm -rf "$APP_DIR/Contents/Frameworks"
 fi
 
-cp "$BIN_PATH" "$APP_DIR/Contents/MacOS/Donby"
-chmod +x "$APP_DIR/Contents/MacOS/Donby"
+# Explicitly invoke Apple /bin/cp so GNU coreutils `gcp` on PATH never breaks APFS CoW `-c`.
+copy_cow() {
+    /bin/cp -c "$1" "$2" 2>/dev/null || /bin/cp "$1" "$2"
+}
 
-if [ ! -f "Resources/AppIcon.icns" ] || [ "scripts/generate_icon.swift" -nt "Resources/AppIcon.icns" ]; then
+copy_cow "$BIN_PATH" "$APP_DIR/Contents/MacOS/Donby"
+chmod +x "$APP_DIR/Contents/MacOS/Donby"
+if [ "$BUILD_CONFIG" = "release" ] && [ "${DONBY_STRIP_BINARY:-1}" = "1" ] && [ "${DONBY_DEBUG_SYMBOLS:-0}" != "1" ]; then
+    strip -x "$APP_DIR/Contents/MacOS/Donby"
+fi
+
+NEED_ICON_REGEN=0
+if [ ! -f "Resources/AppIcon.icns" ] || [ "${DONBY_REGEN_ICON:-0}" = "1" ]; then
+    NEED_ICON_REGEN=1
+elif [ -z "${CI:-}" ] && [ "scripts/generate_icon.swift" -nt "Resources/AppIcon.icns" ] && \
+     [ -n "$(git status --porcelain -- scripts/generate_icon.swift 2>/dev/null || true)" ]; then
+    NEED_ICON_REGEN=1
+fi
+if [ "$NEED_ICON_REGEN" = "1" ]; then
     echo "==> Generating native macOS AppIcon..."
     swift -sdk "$SDK_PATH" scripts/generate_icon.swift
 fi
 if [ -f "Resources/AppIcon.icns" ]; then
-    cp "Resources/AppIcon.icns" "$APP_DIR/Contents/Resources/AppIcon.icns"
+    copy_cow "Resources/AppIcon.icns" "$APP_DIR/Contents/Resources/AppIcon.icns"
 fi
-cp Resources/uhdnow_*.png "$APP_DIR/Contents/Resources/" 2>/dev/null || true
+for img in Resources/uhdnow_*.png(N); do
+    copy_cow "$img" "$APP_DIR/Contents/Resources/$(basename "$img")"
+done
 if [ -f "Resources/silero_vad_16k.safetensors" ]; then
-    cp "Resources/silero_vad_16k.safetensors" "$APP_DIR/Contents/Resources/silero_vad_16k.safetensors"
+    copy_cow "Resources/silero_vad_16k.safetensors" "$APP_DIR/Contents/Resources/silero_vad_16k.safetensors"
+fi
+if [ -f "LICENSE" ]; then
+    copy_cow "LICENSE" "$APP_DIR/Contents/Resources/LICENSE"
+fi
+if [ -f "THIRD_PARTY_LICENSES.txt" ]; then
+    copy_cow "THIRD_PARTY_LICENSES.txt" "$APP_DIR/Contents/Resources/THIRD_PARTY_LICENSES.txt"
 fi
 
 LOCALIZATIONS_SRC="Sources/DonbyCore/Resources/Localizations"
 if [ -d "$LOCALIZATIONS_SRC" ]; then
     echo "==> Copying UI localizations (*.lproj)..."
     for lproj in "$LOCALIZATIONS_SRC"/*.lproj(N/); do
-        cp -R "$lproj" "$APP_DIR/Contents/Resources/"
+        /bin/cp -cRp "$lproj" "$APP_DIR/Contents/Resources/" 2>/dev/null || /bin/cp -Rp "$lproj" "$APP_DIR/Contents/Resources/"
     done
 fi
 
-APP_VERSION="${DONBY_VERSION:-2.2.30}"
+APP_VERSION="${DONBY_VERSION:-2.3.9}"
 BUILD_NUMBER="${DONBY_BUILD_NUMBER:-$(date -u +%Y%m%d%H%M)}"
 MIN_MACOS="${DONBY_MIN_MACOS:-13.0}"
 
@@ -165,6 +296,13 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
     <string>${MIN_MACOS}</string>
     <key>NSHighResolutionCapable</key>
     <true/>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>Donby 需要访问本地网络以发现并向局域网内的 AirPlay 与 DLNA 设备投屏。</string>
+    <key>NSBonjourServices</key>
+    <array>
+        <string>_airplay._tcp</string>
+        <string>_raop._tcp</string>
+    </array>
     <key>NSAppTransportSecurity</key>
     <dict>
         <key>NSAllowsArbitraryLoads</key>
@@ -193,6 +331,14 @@ echo -n "APPL????" > "$APP_DIR/Contents/PkgInfo"
 if [ "${BUNDLE_DYLIBS:-1}" = "1" ]; then
     echo "==> Bundling standalone FFmpeg, libass & libbluray dylibs..."
     python3 scripts/bundle_dylibs.py "$APP_DIR"
+fi
+
+# Strip dev-only host rpaths from the installed bundle binary after bundling dylibs
+# so the app loads exclusively from Contents/Frameworks while .build/debug stays cache-hot.
+if [ "${#STRIP_DEV_RPATHS[@]}" -gt 0 ]; then
+    for rp in "${STRIP_DEV_RPATHS[@]}"; do
+        install_name_tool -delete_rpath "$rp" "$APP_DIR/Contents/MacOS/Donby" 2>/dev/null || true
+    done
 fi
 
 xattr -rd com.apple.quarantine "$APP_DIR" 2>/dev/null || true

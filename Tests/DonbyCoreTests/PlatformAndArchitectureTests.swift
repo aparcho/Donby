@@ -158,6 +158,49 @@ struct PlatformAndArchitectureTests {
 
         let x64OnLegacy = try AppVersionComparator.parseStaticManifestJSON(data: legacyArmManifest, preferredArch: "x86_64")
         #expect(x64OnLegacy.preferredUpdateAsset == nil)
+
+        let preReleaseStatic = try AppVersionComparator.parseStaticManifestJSON(
+            data: multiArchManifest,
+            preferredArch: "arm64",
+            titleOverride: "v2.1.3 (Pre-release)",
+            isPrerelease: true
+        )
+        #expect(preReleaseStatic.isPrerelease == true)
+        #expect(preReleaseStatic.name == "v2.1.3 (Pre-release)")
+        #expect(preReleaseStatic.zipAsset?.name == "Donby-2.1.3-macOS-arm64.app.zip")
+    }
+
+    @Test func gitHubReleasesAtomFeedParsesPrereleaseAndStableEntriesInVersionOrder() {
+        let atomXML = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <feed xmlns="http://www.w3.org/2005/Atom">
+          <entry>
+            <id>tag:github.com,2008:Repository/1482462629/v2.2.37</id>
+            <link rel="alternate" type="text/html" href="https://github.com/DonJone/Donby/releases/tag/v2.2.37"/>
+            <title>v2.2.37 (Pre-release)</title>
+          </entry>
+          <entry>
+            <id>tag:github.com,2008:Repository/1482462629/v2.2.38</id>
+            <link rel="alternate" type="text/html" href="https://github.com/DonJone/Donby/releases/tag/v2.2.38"/>
+            <title>v2.2.38 (Pre-release)</title>
+          </entry>
+          <entry>
+            <id>tag:github.com,2008:Repository/1482462629/v2.2.35</id>
+            <link rel="alternate" type="text/html" href="https://github.com/DonJone/Donby/releases/tag/v2.2.35"/>
+            <title>Christmas Eve Update</title>
+          </entry>
+        </feed>
+        """.data(using: .utf8)!
+
+        let entries = AppVersionComparator.parseGitHubReleasesAtomEntries(data: atomXML)
+        #expect(entries.count == 3)
+        #expect(entries[0].tagName == "v2.2.38")
+        #expect(entries[0].isPrerelease == true)
+        #expect(entries[1].tagName == "v2.2.37")
+        #expect(entries[1].isPrerelease == true)
+        #expect(entries[2].tagName == "v2.2.35")
+        #expect(entries[2].title == "Christmas Eve Update")
+        #expect(entries[2].isPrerelease == false)
     }
 
     @Test func machOHeaderArchitectureDetection() {
@@ -357,6 +400,88 @@ struct PlatformAndArchitectureTests {
         #expect(bundleResult.reason?.contains("missing") == true)
     }
 
+    @Test func machOCompatibilityGuardRejectsFat64OverflowAndOutOfBoundsOffsets() throws {
+        func appendU32BE(_ buf: inout Data, _ v: UInt32) {
+            buf.append(UInt8((v >> 24) & 0xff)); buf.append(UInt8((v >> 16) & 0xff))
+            buf.append(UInt8((v >> 8) & 0xff)); buf.append(UInt8(v & 0xff))
+        }
+        var fat64 = Data()
+        appendU32BE(&fat64, 0xcafe_babf) // FAT_MAGIC_64
+        appendU32BE(&fat64, 1)           // nfat_arch
+        appendU32BE(&fat64, 0x0100_000c) // CPU_TYPE_ARM64
+        appendU32BE(&fat64, 0)           // cpusubtype
+        appendU32BE(&fat64, 0xFFFF_FFFF) // offset hi (would trap UInt64 -> Int)
+        appendU32BE(&fat64, 0xFFFF_FFFF) // offset lo
+        appendU32BE(&fat64, 0); appendU32BE(&fat64, 0) // size
+        appendU32BE(&fat64, 0); appendU32BE(&fat64, 0) // align + reserved
+
+        #expect(MachOCompatibilityGuard.minimumOSVersion(headerBytes: fat64, requiredArch: "arm64") == nil)
+
+        let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("donby-fat64-test-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+        try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+        let fat64URL = tmpDir.appendingPathComponent("overflow_fat64")
+        try fat64.write(to: fat64URL)
+
+        let result = MachOCompatibilityGuard.validateBinary(at: fat64URL, requiredArch: "arm64", host: (15, 8, 3))
+        #expect(!result.isCompatible)
+    }
+
+    @Test func machOCompatibilityGuardScansNestedHelpersXPCAppsAndPlugIns() throws {
+        func appendU32LE(_ buf: inout Data, _ v: UInt32) {
+            buf.append(UInt8(v & 0xff)); buf.append(UInt8((v >> 8) & 0xff))
+            buf.append(UInt8((v >> 16) & 0xff)); buf.append(UInt8((v >> 24) & 0xff))
+        }
+        func thinData(minOSValue: UInt32) -> Data {
+            var d = Data()
+            appendU32LE(&d, 0xfeed_facf)
+            appendU32LE(&d, 0x0100_000c)
+            appendU32LE(&d, 0); appendU32LE(&d, 2)
+            appendU32LE(&d, 1); appendU32LE(&d, 24)
+            appendU32LE(&d, 0); appendU32LE(&d, 0)
+            appendU32LE(&d, 0x32); appendU32LE(&d, 24)
+            appendU32LE(&d, 1); appendU32LE(&d, minOSValue)
+            appendU32LE(&d, minOSValue); appendU32LE(&d, 0)
+            return d
+        }
+        func makeBundle(relPath: String, binName: String, minOS: UInt32, root: URL) throws -> URL {
+            let macOS = root.appendingPathComponent("\(relPath)/Contents/MacOS", isDirectory: true)
+            try FileManager.default.createDirectory(at: macOS, withIntermediateDirectories: true)
+            let bin = macOS.appendingPathComponent(binName)
+            try thinData(minOSValue: minOS).write(to: bin)
+            return bin
+        }
+
+        let fm = FileManager.default
+        let tmpDir = fm.temporaryDirectory.appendingPathComponent("donby-nested-test-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: tmpDir) }
+        let appURL = tmpDir.appendingPathComponent("Donby.app", isDirectory: true)
+        let ok: UInt32 = 15 << 16
+        let bad: UInt32 = 27 << 16
+
+        _ = try makeBundle(relPath: "", binName: "Donby", minOS: ok, root: appURL)
+        let xpcBin = try makeBundle(relPath: "Contents/XPCServices/Sub.xpc", binName: "Sub", minOS: ok, root: appURL)
+        let subAppBin = try makeBundle(relPath: "Contents/Helpers/Sub.app", binName: "Sub", minOS: ok, root: appURL)
+        let helperBin = appURL.appendingPathComponent("Contents/Helpers/donby-helper")
+        try thinData(minOSValue: ok).write(to: helperBin)
+
+        #expect(MachOCompatibilityGuard.validateAppBundle(at: appURL, requiredArch: "arm64", host: (15, 8, 3)).isCompatible)
+
+        try thinData(minOSValue: bad).write(to: xpcBin)
+        let xpcRes = MachOCompatibilityGuard.validateAppBundle(at: appURL, requiredArch: "arm64", host: (15, 8, 3))
+        #expect(!xpcRes.isCompatible && xpcRes.reason?.contains("Sub") == true)
+        try thinData(minOSValue: ok).write(to: xpcBin)
+
+        try thinData(minOSValue: bad).write(to: subAppBin)
+        let subAppRes = MachOCompatibilityGuard.validateAppBundle(at: appURL, requiredArch: "arm64", host: (15, 8, 3))
+        #expect(!subAppRes.isCompatible && subAppRes.reason?.contains("Sub") == true)
+        try thinData(minOSValue: ok).write(to: subAppBin)
+
+        try thinData(minOSValue: bad).write(to: helperBin)
+        let helperRes = MachOCompatibilityGuard.validateAppBundle(at: appURL, requiredArch: "arm64", host: (15, 8, 3))
+        #expect(!helperRes.isCompatible && helperRes.reason?.contains("donby-helper") == true)
+    }
+
     @Test func encryptedVaultHandlesBlankMachineSaltFallbackSafely() throws {
         let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("donby-vault-test-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: tmpDir) }
@@ -366,5 +491,77 @@ struct PlatformAndArchitectureTests {
         let payload = Data("{\"srv\":{\"password\":\"secret\",\"accessToken\":\"tok\"}}".utf8)
         #expect(backend.writeVaultData(payload) == errSecSuccess)
         #expect(backend.readVaultData() == .found(payload))
+    }
+
+    @Test func appUpdateSecurityPolicyRejectsPathTraversalAndUnsafeTags() throws {
+        // Safe vs traversal asset names
+        #expect(AppUpdateSecurityPolicy.isSafeAssetName("Donby-2.2.43-macOS-arm64.app.zip"))
+        #expect(AppUpdateSecurityPolicy.isSafeAssetName("Donby-2.2.43-macOS-x86_64.dmg"))
+        #expect(AppUpdateSecurityPolicy.isSafeAssetName("SHA256SUMS.txt"))
+        #expect(!AppUpdateSecurityPolicy.isSafeAssetName(""))
+        #expect(!AppUpdateSecurityPolicy.isSafeAssetName("."))
+        #expect(!AppUpdateSecurityPolicy.isSafeAssetName(".."))
+        #expect(!AppUpdateSecurityPolicy.isSafeAssetName("../evil.dmg"))
+        #expect(!AppUpdateSecurityPolicy.isSafeAssetName("sub/Donby.dmg"))
+        #expect(!AppUpdateSecurityPolicy.isSafeAssetName("sub\\Donby.dmg"))
+        #expect(!AppUpdateSecurityPolicy.isSafeAssetName("Donby.dmg\0.txt"))
+        #expect(!AppUpdateSecurityPolicy.isSafeAssetName(" Donby.dmg"))
+
+        // Safe vs traversal tag names
+        #expect(AppUpdateSecurityPolicy.isSafeTagName("v2.2.43"))
+        #expect(AppUpdateSecurityPolicy.isSafeTagName("2.2.43-beta.1"))
+        #expect(AppUpdateSecurityPolicy.isSafeTagName("V2.2.43_rc1"))
+        #expect(!AppUpdateSecurityPolicy.isSafeTagName(""))
+        #expect(!AppUpdateSecurityPolicy.isSafeTagName("."))
+        #expect(!AppUpdateSecurityPolicy.isSafeTagName(".."))
+        #expect(!AppUpdateSecurityPolicy.isSafeTagName("v2.2..43"))
+        #expect(!AppUpdateSecurityPolicy.isSafeTagName("../v2.2.43"))
+        #expect(!AppUpdateSecurityPolicy.isSafeTagName("v2/evil"))
+        #expect(!AppUpdateSecurityPolicy.isSafeTagName("v2\\evil"))
+        #expect(!AppUpdateSecurityPolicy.isSafeTagName("v2.2.43?x=1"))
+        #expect(!AppUpdateSecurityPolicy.isSafeTagName("v2.2.43\0"))
+
+        // Containment check under DonbyUpdates
+        let updatesRoot = URL(fileURLWithPath: "/tmp/DonbyUpdates", isDirectory: true)
+        let safeURL = AppUpdateSecurityPolicy.validatedCacheURL(
+            in: updatesRoot,
+            tagName: "v2.2.43",
+            assetName: "Donby-2.2.43-macOS-arm64.app.zip"
+        )
+        #expect(safeURL?.standardizedFileURL.path == "/tmp/DonbyUpdates/v2.2.43/Donby-2.2.43-macOS-arm64.app.zip")
+        #expect(AppUpdateSecurityPolicy.validatedCacheURL(in: updatesRoot, tagName: "../evil", assetName: "a.zip") == nil)
+        #expect(AppUpdateSecurityPolicy.validatedCacheURL(in: updatesRoot, tagName: "v2.2.43", assetName: "../a.zip") == nil)
+        #expect(!AppUpdateSecurityPolicy.isContained(URL(fileURLWithPath: "/tmp/DonbyUpdatesEvil/v2.2.43/a.zip"), within: updatesRoot))
+        #expect(!AppUpdateSecurityPolicy.isContained(URL(fileURLWithPath: "/tmp/DonbyUpdates/../a.zip"), within: updatesRoot))
+        #expect(!AppUpdateSecurityPolicy.isContained(updatesRoot, within: updatesRoot))
+
+        // Static manifest rejects traversal tag and drops traversal asset names
+        let evilTagManifest = """
+        {"version":"2.2.44","tag_name":"../evil","zip_name":"Donby.app.zip"}
+        """.data(using: .utf8)!
+        #expect(throws: AppUpdateParseError.self) {
+            _ = try AppVersionComparator.parseStaticManifestJSON(data: evilTagManifest, preferredArch: "arm64")
+        }
+
+        let evilAssetManifest = """
+        {"version":"2.2.44","tag_name":"v2.2.44","zip_name":"../evil.app.zip","dmg_name":"sub/evil.dmg"}
+        """.data(using: .utf8)!
+        let parsedEvilAsset = try AppVersionComparator.parseStaticManifestJSON(data: evilAssetManifest, preferredArch: "arm64")
+        #expect(parsedEvilAsset.zipAsset == nil)
+        #expect(parsedEvilAsset.dmgAsset == nil)
+    }
+
+    @Test func appUpdateChecksumPolicyIsFailClosed() {
+        let validA = String(repeating: "a", count: 64)
+        let validAUpper = String(repeating: "A", count: 64)
+        let validB = String(repeating: "b", count: 64)
+
+        #expect(!AppUpdateSecurityPolicy.verifyChecksumPolicy(expectedSHA256: nil, actualSHA256: validA))
+        #expect(!AppUpdateSecurityPolicy.verifyChecksumPolicy(expectedSHA256: "", actualSHA256: validA))
+        #expect(!AppUpdateSecurityPolicy.verifyChecksumPolicy(expectedSHA256: "short", actualSHA256: validA))
+        #expect(!AppUpdateSecurityPolicy.verifyChecksumPolicy(expectedSHA256: validA, actualSHA256: validB))
+        #expect(!AppUpdateSecurityPolicy.verifyChecksumPolicy(expectedSHA256: validA, actualSHA256: ""))
+        #expect(AppUpdateSecurityPolicy.verifyChecksumPolicy(expectedSHA256: validA, actualSHA256: validA))
+        #expect(AppUpdateSecurityPolicy.verifyChecksumPolicy(expectedSHA256: validAUpper, actualSHA256: validA))
     }
 }

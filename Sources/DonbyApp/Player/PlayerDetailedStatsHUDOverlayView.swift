@@ -107,14 +107,28 @@ struct PlayerDetailedStatsHUDOverlayView: View {
                 row(L10n.t("player.statsHud.scene_luminance", "场景亮度"), store.sceneLuminanceLabel)
             }
             section(L10n.t("player.statsHud.section.superFrame", "超帧 (MCFI)")) {
-                row(L10n.t("player.statsHud.requested", "请求强度"), "\(store.renderSnapshot.superFrameRequestedMode)")
+                row(L10n.t("player.statsHud.requested", "请求强度"), store.renderSnapshot.superFrameRequestedMode.displayLabel)
+                row(L10n.t("player.statsHud.superFrameEngine", "插帧引擎"), store.superFrameEngineText, color: store.superFrameEngineColor)
                 row(L10n.t("player.statsHud.status", "状态"), store.superFrameStatusText, color: store.superFrameDisplayActive ? .green : .white.opacity(0.75))
+                if store.showRIFEInferenceRow {
+                    row(L10n.t("player.statsHud.rifeInferenceMs", "RIFE 推理耗时"), store.rifeInferenceMsLabel)
+                }
+                if let fallbackReason = store.rifeFallbackReasonText {
+                    row(L10n.t("player.statsHud.rifeFallback", "AI 回退原因"), fallbackReason, color: .orange)
+                }
                 row(L10n.t("player.statsHud.flow_dispatches", "光流调度次数"), "\(store.renderSnapshot.flowDispatchCount)")
                 row(L10n.t("player.statsHud.synth_vs_source", "合成/源帧"), "\(store.renderSnapshot.synthFrameCount) / \(store.renderSnapshot.sourceFrameCount)")
                 row(L10n.t("player.statsHud.scene_cuts", "场景切换"), "\(store.renderSnapshot.sceneCutCount)")
                 row(L10n.t("player.statsHud.last_alpha", "最后插值 alpha"), store.renderSnapshot.lastAlpha.map { String(format: "%.2f", $0) } ?? "–")
                 row("hasValidPair", store.renderSnapshot.hasValidPair ? "true" : "false")
                 row(L10n.t("player.statsHud.history_mem", "历史纹理显存"), String(format: "%.1f MB", Double(store.renderSnapshot.historyTextureBytes) / 1_048_576.0))
+            }
+            section(L10n.t("player.statsHud.section.superResolution", "超分 (SR)")) {
+                row(L10n.t("player.statsHud.srEngine", "超分引擎"), store.superResolutionRequestedText)
+                row(L10n.t("player.statsHud.status", "状态"), store.superResolutionStatusText, color: store.superResolutionDisplayActive ? .green : .white.opacity(0.75))
+                row(L10n.t("player.statsHud.srOutput", "输出分辨率"), store.superResolutionOutputText)
+                row(L10n.t("player.statsHud.srGpuMs", "超分耗时"), store.superResolutionGpuMsLabel)
+                row(L10n.t("player.statsHud.srMemory", "超分显存"), store.superResolutionMemoryLabel)
             }
             section(L10n.t("player.statsHud.section.playback", "解码与管线")) {
                 row(L10n.t("player.statsHud.render_path", "渲染路径"), store.renderSnapshot.renderPath)

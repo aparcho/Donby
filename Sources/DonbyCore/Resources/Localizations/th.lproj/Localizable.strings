@@ -78,9 +78,13 @@
 "color.level.low" = "ต่ำ";
 "color.level.medium" = "กลาง";
 "color.level.off" = "ปิด";
+"color.look.anime" = "อนิเมะสีสด";
+"color.look.bright" = "สว่างคมชัด";
 "color.look.bwFilm" = "ฟิล์มขาวดำ";
+"color.look.cinemaWarm" = "โรงภาพยนตร์สีสด";
 "color.look.highContrastBW" = "ขาวดำคอนทราสต์สูง";
 "color.look.original" = "ต้นฉบับ";
+"color.look.vivid" = "สดใสมีชีวิตชีวา";
 "color.mode.auto" = "อัตโนมัติ";
 "color.summary.boost" = "เพิ่ม (%@)";
 "color.texture.filmGrain" = "เกรนฟิล์ม";
@@ -847,7 +851,7 @@
 "player.menu.skip.section" = "อินโทร เครดิต และการจดจำต่อซีซัน";
 "player.menu.skip.set_intro_end" = "ตั้งตำแหน่งนี้เป็นจุดจบอินโทรของซีซัน";
 "player.menu.skip.set_outro_start" = "ตั้งตำแหน่งนี้เป็นจุดเริ่มเครดิตของซีซัน";
-"player.menu.speed.item" = "ความเร็ว %.2gx";
+"player.menu.speed.item" = "ความเร็ว %.3gx";
 "player.menu.speed.title" = "เลือกความเร็วการเล่น";
 "player.menu.toggle_fullscreen" = "สลับเต็มหน้าจอ (F)";
 "player.menu.view_logs" = "ดูบันทึกการทำงาน (L)";
@@ -1031,7 +1035,6 @@
 "server.toggle.013" = "แสดงไอคอนเซิร์ฟเวอร์";
 "server.toggle.014" = "แสดงเวลาการรับชม";
 "server.toggle.015" = "แสดงช่องค้นหา";
-"server.toggle.016" = "เอฟเฟกต์เรืองแสงบนการ์ด";
 "server.type.feiniu.full" = "Feiniu Video (fnOS)";
 "server.type.feiniu.short" = "Feiniu Video";
 "server.type.uhdNative" = "UHDNow API ดั้งเดิม";
@@ -1077,7 +1080,6 @@
 "settings.label.014" = "โฟลเดอร์เริ่มต้น";
 "settings.label.015" = "โฟลเดอร์ที่เปิดเมื่อเข้าสู่หน้า “ไฟล์”";
 "settings.label.017" = "ลักษณะที่ปรากฏ";
-"settings.label.018" = "สีเน้น";
 "settings.label.019" = "อินเทอร์เฟซและการแสดงผล";
 "settings.label.026" = "ถอดรหัสวิดีโอ HEVC / H.264 ด้วยฮาร์ดแวร์ผ่าน VideoToolbox";
 "settings.label.027" = "เวอร์ชันที่เลือกเป็นค่าเริ่มต้น";
@@ -1152,9 +1154,9 @@
 "settings.toast.072" = "ล้างแคชชั่วคราวแล้ว";
 "settings.toast.084" = "ล้างแคชรูปภาพและเมตาดาต้าแล้ว";
 "settings.toggle.020" = "ยุบแถบด้านข้างเป็นค่าเริ่มต้น";
-"settings.toggle.021" = "วัสดุโปร่งแสงในอินเทอร์เฟซ";
 "settings.toggle.022" = "แสดงคะแนนบนการ์ด";
 "settings.toggle.023" = "แสดงสถิติสเปกสื่อ";
+"settings.toggle.shelfScrollButtons" = "ปุ่มเลื่อนซ้าย/ขวาของแถวรายการ";
 "settings.toggle.025" = "ใช้การถอดรหัสด้วยฮาร์ดแวร์";
 "settings.toggle.031" = "แสดงเวลาที่เหลือในหน้าเล่น";
 "settings.toggle.037" = "ข้ามอินโทรและเครดิตอัตโนมัติ";
@@ -1294,18 +1296,11 @@
 "tab.search" = "ค้นหา";
 "tab.servers" = "เซิร์ฟเวอร์";
 "tab.settings" = "การตั้งค่า";
-"theme.accent.appleMusicRed" = "แดงดนตรีคลาสสิก";
-"theme.accent.blue" = "น้ำเงินคลาสสิก";
-"theme.accent.cyan" = "ฟ้าออโรรา";
-"theme.accent.green" = "เขียวมรกต";
-"theme.accent.indigo" = "คราม";
-"theme.accent.monochrome" = "ขาวดำมินิมอล";
-"theme.accent.orange" = "ส้มสดใส";
-"theme.accent.pink" = "ชมพูซากุระ";
-"theme.accent.purple" = "ม่วงนีออน";
 "theme.appearance.auto" = "ตามระบบ";
 "theme.appearance.dark" = "มืด";
-"theme.appearance.light" = "สว่าง (ค่าเริ่มต้น)";
+"theme.appearance.darkFrosted" = "มืดฝ้า";
+"theme.appearance.light" = "สว่าง";
+"theme.appearance.lightFrosted" = "สว่างฝ้า";
 "time.ago.days" = "%@ วันที่แล้ว";
 "time.ago.hours" = "%@ ชั่วโมงที่แล้ว";
 "time.ago.justWatched" = "เพิ่งดู";
@@ -1791,9 +1786,8 @@
 "player.sdrToHdr.vivid" = "สดใส";
 "player.superFrame.title" = "แทรกเฟรม";
 "player.superFrame.off" = "ปิด";
-"player.superFrame.low" = "นุ่มนวล";
-"player.superFrame.medium" = "มาตรฐาน";
-"player.superFrame.high" = "สูงสุด";
+"player.superFrame.fps60" = "60 fps";
+"player.superFrame.fps120" = "120 fps";
 "player.superFrame.unavailable" = "ไม่พร้อมใช้งานบน GPU หรือสถานะความร้อนปัจจุบัน";
 "player.enhancement.section" = "ปรับปรุงภาพ";
 
@@ -1808,3 +1802,45 @@
 "player.statsHud.status.active" = "ทำงานอยู่";
 "player.statsHud.status.bypassed" = "ถูกข้าม";
 "player.statsHud.status.off" = "ปิด";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "แทรกเฟรมแบบออปติคัลโฟลว์";
+"player.superFrame.engine.aiRIFE" = "แทรกเฟรม AI (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "แทรกเฟรม AI (ต้องดาวน์โหลดโมเดล...)";
+"player.superFrame.engine.aiUnsupported" = "แทรกเฟรม AI (ไม่รองรับ)";
+"player.superFrame.targetFPS" = "อัตราเฟรมเป้าหมาย";
+"player.superFrame.status.downloading" = "กำลังดาวน์โหลดโมเดล AI (%d%% · ใช้ออปติคัลโฟลว์ชั่วคราว)";
+"player.superFrame.status.verifying" = "กำลังตรวจสอบโมเดล AI (ใช้ออปติคัลโฟลว์ชั่วคราว)";
+"player.superFrame.status.downloadFailed" = "ดาวน์โหลดโมเดล AI ล้มเหลว (ใช้ออปติคัลโฟลว์ชั่วคราว)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "อุปกรณ์นี้ไม่รองรับ AI จึงใช้ออปติคัลโฟลว์โดยอัตโนมัติ";
+"player.superFrame.action.cancelDownload" = "ยกเลิกการดาวน์โหลดโมเดล";
+"player.superFrame.summary.ai" = "แทรกเฟรม AI · %@";
+"player.superFrame.summary.optical" = "ออปติคัลโฟลว์ · %@";
+"player.superFrame.summary.opticalFallback" = "ออปติคัลโฟลว์ · %@";
+"player.statsHud.superFrameEngine" = "เอนจินแทรกเฟรม";
+"player.statsHud.rifeInferenceMs" = "เวลาประมวลผล RIFE";
+"player.statsHud.rifeFallback" = "สาเหตุที่สลับออกจาก AI";
+
+/* Super Resolution (MetalFX / Anime4K) */
+"player.superResolution.title" = "ซูเปอร์เรโซลูชัน";
+"player.superResolution.off" = "ปิด";
+"player.superResolution.engine.metalFX" = "Apple MetalFX";
+"player.superResolution.engine.metalFXUnsupported" = "Apple MetalFX (ไม่รองรับ)";
+"player.superResolution.engine.anime4K" = "Anime4K";
+"player.superResolution.engine.anime4KUnsupported" = "Anime4K (ไม่รองรับ)";
+"player.superResolution.anime4K.presetSection" = "โหมด Anime4K";
+"player.superResolution.anime4K.modeA" = "โหมด A (คืนความคมชัด)";
+"player.superResolution.anime4K.modeB" = "โหมด B (นุ่มนวลสมดุล)";
+"player.superResolution.anime4K.modeC" = "โหมด C (ลดนอยส์และเพิ่มความละเอียด)";
+"player.superResolution.anime4K.modeA.short" = "โหมด A";
+"player.superResolution.anime4K.modeB.short" = "โหมด B";
+"player.superResolution.anime4K.modeC.short" = "โหมด C";
+"player.superResolution.status.metalFXUnsupported" = "อุปกรณ์นี้ไม่รองรับ MetalFX สามารถใช้ Anime4K ได้";
+"player.superResolution.unavailable" = "ซูเปอร์เรโซลูชันไม่พร้อมใช้งานบน GPU หรือสถานะพลังงานปัจจุบัน";
+"player.superResolution.summary.metalFX" = "MetalFX";
+"player.superResolution.summary.anime4K" = "Anime4K · %@";
+"player.statsHud.section.superResolution" = "ซูเปอร์เรโซลูชัน (SR)";
+"player.statsHud.srEngine" = "เอนจินอัปสเกล";
+"player.statsHud.srOutput" = "ความละเอียดเอาต์พุต";
+"player.statsHud.srGpuMs" = "เวลา GPU SR";
+"player.statsHud.srMemory" = "หน่วยความจำเท็กซ์เจอร์ SR";

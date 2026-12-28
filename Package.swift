@@ -5,6 +5,17 @@ import Foundation
 let packageRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().path
 let env = ProcessInfo.processInfo.environment
 let targetArch = env["DONBY_ARCH"] ?? ""
+let hostArch: String = {
+    #if arch(arm64)
+    return "arm64"
+    #elseif arch(x86_64)
+    return "x86_64"
+    #else
+    return "arm64"
+    #endif
+}()
+let effectiveArch = targetArch.isEmpty ? hostArch : targetArch
+let kernelLibDir = "\(packageRoot)/build_kernel/\(effectiveArch)"
 let homebrewPrefix: String = {
     if let explicit = env["DONBY_DEPS_PREFIX"] ?? env["HOMEBREW_PREFIX"],
        !explicit.isEmpty,
@@ -17,6 +28,7 @@ let homebrewPrefix: String = {
     return FileManager.default.fileExists(atPath: "/opt/homebrew") ? "/opt/homebrew" : "/usr/local"
 }()
 let isPureBuild = ProcessInfo.processInfo.environment["DONBY_PURE"] == "1"
+let disableChristmasModule = ProcessInfo.processInfo.environment["DONBY_NO_CHRISTMAS"] == "1"
 
 var packageProducts: [Product] = [
     .library(name: "DonbyCore", targets: ["DonbyCore"]),
@@ -32,12 +44,18 @@ if !isPureBuild {
 var appDependencies: [Target.Dependency] = ["DonbyCore", "DonbyNetwork", "DonbyKernelC", "DonbyMetalRenderer"]
 var appExcludes: [String] = []
 var pureSwiftSettings: [SwiftSetting] = isPureBuild ? [.define("DONBY_PURE_BUILD")] : []
+var appSwiftSettings: [SwiftSetting] = pureSwiftSettings
 var testDependencies: [Target.Dependency] = ["DonbyCore", "DonbyNetwork", "DonbyMetalRenderer", "DonbyKernelC"]
 if !isPureBuild {
     appDependencies.insert("DonbyUHDModule", at: 2)
     testDependencies.append("DonbyUHDModule")
 } else {
     appExcludes.append("Modules/UHD")
+}
+if disableChristmasModule {
+    appExcludes.append("Modules/Christmas")
+} else {
+    appSwiftSettings.append(.define("DONBY_CHRISTMAS_MODULE"))
 }
 
 var packageTargets: [Target] = [
@@ -49,7 +67,10 @@ var packageTargets: [Target] = [
         ],
         linkerSettings: [
             .linkedFramework("Accelerate"),
+            .linkedFramework("AVFAudio"),
+            .linkedFramework("CoreAudio"),
             .linkedFramework("IOKit"),
+            .linkedFramework("MediaPlayer"),
             .linkedFramework("Security")
         ]
     ),
@@ -58,7 +79,9 @@ var packageTargets: [Target] = [
         dependencies: ["DonbyCore", "DonbyKernelC"],
         path: "Sources/DonbyNetwork",
         linkerSettings: [
-            .linkedLibrary("z")
+            .linkedLibrary("z"),
+            .linkedFramework("Network"),
+            .linkedFramework("AVFoundation")
         ]
     ),
     .target(
@@ -77,7 +100,7 @@ var packageTargets: [Target] = [
         ],
         linkerSettings: [
             .unsafeFlags([
-                "-L\(packageRoot)/build_kernel",
+                "-L\(kernelLibDir)",
                 "-ldonby_kernel",
                 "-L\(homebrewPrefix)/lib",
                 "-L\(homebrewPrefix)/opt/ffmpeg/lib",
@@ -103,15 +126,21 @@ var packageTargets: [Target] = [
     .target(
         name: "DonbyMetalRenderer",
         dependencies: ["DonbyKernelC"],
-        path: "Sources/DonbyMetalRenderer"
+        path: "Sources/DonbyMetalRenderer",
+        linkerSettings: [
+            .linkedFramework("MetalFX"),
+            .linkedFramework("MetalPerformanceShaders"),
+            .linkedFramework("MetalPerformanceShadersGraph")
+        ]
     ),
     .executableTarget(
         name: "DonbyApp",
         dependencies: appDependencies,
         path: "Sources/DonbyApp",
         exclude: appExcludes,
-        swiftSettings: pureSwiftSettings,
+        swiftSettings: appSwiftSettings,
         linkerSettings: [
+            .linkedFramework("AVKit"),
             .unsafeFlags(["-Xlinker", "-headerpad_max_install_names"])
         ]
     ),
@@ -119,7 +148,7 @@ var packageTargets: [Target] = [
         name: "DonbyCoreTests",
         dependencies: testDependencies,
         path: "Tests/DonbyCoreTests",
-        swiftSettings: pureSwiftSettings
+        swiftSettings: pureSwiftSettings + [.unsafeFlags(["-Xfrontend", "-disable-target-os-checking"])]
     )
 ]
 

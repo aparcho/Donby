@@ -78,9 +78,13 @@
 "color.level.low" = "Паст";
 "color.level.medium" = "Миёна";
 "color.level.off" = "Хомӯш";
+"color.look.anime" = "Аниме равшан";
+"color.look.bright" = "Равшан ва соф";
 "color.look.bwFilm" = "Наворӣ сиёҳу сафед";
+"color.look.cinemaWarm" = "Кино равшан";
 "color.look.highContrastBW" = "Сиёҳу сафеди контрастнок";
 "color.look.original" = "Харитаи аслӣ";
+"color.look.vivid" = "Рангоранг";
 "color.mode.auto" = "Худкор";
 "color.summary.boost" = "Тақвият (%@)";
 "color.texture.filmGrain" = "Донадории навор";
@@ -847,7 +851,7 @@
 "player.menu.skip.section" = "Муқаддима, хотима ва хотираи фасл";
 "player.menu.skip.set_intro_end" = "Ин ҷо — охири муқаддимаи фасл";
 "player.menu.skip.set_outro_start" = "Ин ҷо — оғози хотимаи фасл";
-"player.menu.speed.item" = "%.2gx";
+"player.menu.speed.item" = "%.3gx";
 "player.menu.speed.title" = "Суръати пахш";
 "player.menu.toggle_fullscreen" = "Тамоми экран (F)";
 "player.menu.view_logs" = "Қайдҳои кор (L)";
@@ -1031,7 +1035,6 @@
 "server.toggle.013" = "Нишонаи сервер";
 "server.toggle.014" = "Вақти тамошо";
 "server.toggle.015" = "Майдони ҷустуҷӯ";
-"server.toggle.016" = "Дурахши корт";
 "server.type.feiniu.full" = "Feiniu Video (fnOS)";
 "server.type.feiniu.short" = "Feiniu Video";
 "server.type.uhdNative" = "API-и аслии UHDNow";
@@ -1077,7 +1080,6 @@
 "settings.label.014" = "Ҷузвдони пешфарз";
 "settings.label.015" = "Ҷузвдоне, ки ҳангоми вуруд ба «Файлҳо» кушода мешавад";
 "settings.label.017" = "Намуд";
-"settings.label.018" = "Ранги таъкид";
 "settings.label.019" = "Интерфейс ва намоиш";
 "settings.label.026" = "Рамзкушоии сахтафзории HEVC / H.264 тавассути VideoToolbox";
 "settings.label.027" = "Версияи афзалиятноки пешфарз";
@@ -1152,9 +1154,9 @@
 "settings.toast.072" = "Кэши муваққатӣ тоза шуд";
 "settings.toast.084" = "Кэши тасвирҳо ва метамаълумот тоза шуд";
 "settings.toggle.020" = "Панели паҳлӯ пӯшида бошад";
-"settings.toggle.021" = "Маводи шаффофи интерфейс";
 "settings.toggle.022" = "Рейтинг дар кортҳо";
 "settings.toggle.023" = "Омори хусусиятҳои медиа";
+"settings.toggle.shelfScrollButtons" = "Тугмаҳои ҳаракат ба чапу рости рӯйхат";
 "settings.toggle.025" = "Рамзкушоии сахтафзорӣ";
 "settings.toggle.031" = "Вақти боқимонда дар плеер";
 "settings.toggle.037" = "Гузаштани худкори муқаддима ва хотима";
@@ -1294,18 +1296,11 @@
 "tab.search" = "Ҷустуҷӯ";
 "tab.servers" = "Серверҳо";
 "tab.settings" = "Танзимот";
-"theme.accent.appleMusicRed" = "Сурхи мусиқӣ";
-"theme.accent.blue" = "Кабуд";
-"theme.accent.cyan" = "Фирӯзаи қутбӣ";
-"theme.accent.green" = "Зумуррадӣ";
-"theme.accent.indigo" = "Нилии кайҳонӣ";
-"theme.accent.monochrome" = "Сиёҳу сафед";
-"theme.accent.orange" = "Норанҷӣ";
-"theme.accent.pink" = "Гулобии сакура";
-"theme.accent.purple" = "Бунафши неон";
-"theme.appearance.auto" = "Мисли система";
+"theme.appearance.auto" = "Система";
 "theme.appearance.dark" = "Торик";
-"theme.appearance.light" = "Равшан (пешфарз)";
+"theme.appearance.darkFrosted" = "Торики шишагӣ";
+"theme.appearance.light" = "Равшан";
+"theme.appearance.lightFrosted" = "Равшани шишагӣ";
 "time.ago.days" = "%@ рӯз пеш";
 "time.ago.hours" = "%@ соат пеш";
 "time.ago.justWatched" = "Ҳозир тамошо шуд";
@@ -1791,9 +1786,8 @@
 "player.sdrToHdr.vivid" = "Равшан";
 "player.superFrame.title" = "Суперкадр";
 "player.superFrame.off" = "Хомӯш";
-"player.superFrame.low" = "Нарм";
-"player.superFrame.medium" = "Стандартӣ";
-"player.superFrame.high" = "Ултра";
+"player.superFrame.fps60" = "60 fps";
+"player.superFrame.fps120" = "120 fps";
 "player.superFrame.unavailable" = "Дар GPU ё ҳолати ҳароратии кунунӣ дастнорас аст";
 "player.enhancement.section" = "Беҳсозии тасвир";
 
@@ -1808,3 +1802,45 @@
 "player.statsHud.status.active" = "ФАЪОЛ";
 "player.statsHud.status.bypassed" = "ГУЗАШТА ШУД";
 "player.statsHud.status.off" = "ХОМӮШ";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "Суперкадри ҷараёни оптикӣ";
+"player.superFrame.engine.aiRIFE" = "ЗС Суперкадр (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "ЗС Суперкадр (боргирии модел зарур аст...)";
+"player.superFrame.engine.aiUnsupported" = "ЗС Суперкадр (дастгирӣ намешавад)";
+"player.superFrame.targetFPS" = "Басомади ҳадафии кадрҳо";
+"player.superFrame.status.downloading" = "Боргирии модели ЗС (%d%% · ҷараёни оптикӣ фаъол аст)";
+"player.superFrame.status.verifying" = "Санҷиши модели ЗС (ҷараёни оптикӣ фаъол аст)";
+"player.superFrame.status.downloadFailed" = "Боргирии модели ЗС ноком шуд (ҷараёни оптикӣ фаъол аст)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "Дастгоҳ ЗС-ро дастгирӣ намекунад; ҷараёни оптикӣ истифода мешавад";
+"player.superFrame.action.cancelDownload" = "Бекор кардани боргирии модел";
+"player.superFrame.summary.ai" = "ЗС Суперкадр · %@";
+"player.superFrame.summary.optical" = "Ҷараёни оптикӣ · %@";
+"player.superFrame.summary.opticalFallback" = "Ҷараёни оптикӣ · %@";
+"player.statsHud.superFrameEngine" = "Муҳаррики интерполятсия";
+"player.statsHud.rifeInferenceMs" = "Вақти ҳисоби RIFE";
+"player.statsHud.rifeFallback" = "Сабаби бозгашти ЗС";
+
+/* Super Resolution (MetalFX / Anime4K) */
+"player.superResolution.title" = "Суперсифат";
+"player.superResolution.off" = "Хомӯш";
+"player.superResolution.engine.metalFX" = "Apple MetalFX";
+"player.superResolution.engine.metalFXUnsupported" = "Apple MetalFX (дастгирӣ намешавад)";
+"player.superResolution.engine.anime4K" = "Anime4K";
+"player.superResolution.engine.anime4KUnsupported" = "Anime4K (дастгирӣ намешавад)";
+"player.superResolution.anime4K.presetSection" = "Режими Anime4K";
+"player.superResolution.anime4K.modeA" = "Режими A (барқарорсозии возеҳ)";
+"player.superResolution.anime4K.modeB" = "Режими B (мувозинати нарм)";
+"player.superResolution.anime4K.modeC" = "Режими C (камкунии ғубор ва калонкунӣ)";
+"player.superResolution.anime4K.modeA.short" = "Режими A";
+"player.superResolution.anime4K.modeB.short" = "Режими B";
+"player.superResolution.anime4K.modeC.short" = "Режими C";
+"player.superResolution.status.metalFXUnsupported" = "MetalFX дар ин дастгоҳ дастгирӣ намешавад; Anime4K дастрас аст";
+"player.superResolution.unavailable" = "Суперсифат дар GPU ё ҳолати барқии кунунӣ дастнорас аст";
+"player.superResolution.summary.metalFX" = "MetalFX";
+"player.superResolution.summary.anime4K" = "Anime4K · %@";
+"player.statsHud.section.superResolution" = "Суперсифат (SR)";
+"player.statsHud.srEngine" = "Муҳаррики SR";
+"player.statsHud.srOutput" = "Возеҳии баромад";
+"player.statsHud.srGpuMs" = "Вақти GPU SR";
+"player.statsHud.srMemory" = "Хотираи текстураи SR";

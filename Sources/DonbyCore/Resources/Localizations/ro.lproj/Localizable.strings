@@ -78,9 +78,13 @@
 "color.level.low" = "Scăzut";
 "color.level.medium" = "Mediu";
 "color.level.off" = "Dezactivat";
+"color.look.anime" = "Anime vibrant";
+"color.look.bright" = "Luminos și clar";
 "color.look.bwFilm" = "Film alb-negru";
+"color.look.cinemaWarm" = "Cinema vibrant";
 "color.look.highContrastBW" = "Alb-negru contrast ridicat";
 "color.look.original" = "Mapare originală";
+"color.look.vivid" = "Vibrant";
 "color.mode.auto" = "Automat";
 "color.summary.boost" = "Amplificare (%@)";
 "color.texture.filmGrain" = "Granulație film";
@@ -847,7 +851,7 @@
 "player.menu.skip.section" = "Generic și memorare pe sezon";
 "player.menu.skip.set_intro_end" = "Setați poziția curentă ca sfârșit al genericului de început";
 "player.menu.skip.set_outro_start" = "Setați poziția curentă ca început al genericului de final";
-"player.menu.speed.item" = "Viteză %.2gx";
+"player.menu.speed.item" = "Viteză %.3gx";
 "player.menu.speed.title" = "Alegeți viteza de redare";
 "player.menu.toggle_fullscreen" = "Comutați ecranul complet (F)";
 "player.menu.view_logs" = "Vedeți jurnalul (L)";
@@ -1031,7 +1035,6 @@
 "server.toggle.013" = "Afișați pictograma serverului";
 "server.toggle.014" = "Afișați timpul de vizionare";
 "server.toggle.015" = "Afișați câmpul de căutare";
-"server.toggle.016" = "Efect de strălucire pe card";
 "server.type.feiniu.full" = "fnOS Video (fnOS)";
 "server.type.feiniu.short" = "fnOS Video";
 "server.type.uhdNative" = "API nativ UHDNow";
@@ -1077,7 +1080,6 @@
 "settings.label.014" = "Dosar implicit";
 "settings.label.015" = "Dosarul deschis implicit în pagina Fișiere";
 "settings.label.017" = "Aspect";
-"settings.label.018" = "Culoare de accent";
 "settings.label.019" = "Interfață și afișare";
 "settings.label.026" = "Decodare HEVC / H.264 accelerată hardware prin VideoToolbox";
 "settings.label.027" = "Versiune preferată implicit";
@@ -1152,9 +1154,9 @@
 "settings.toast.072" = "Cache-ul temporar a fost golit";
 "settings.toast.084" = "Cache-ul de imagini și metadate a fost golit";
 "settings.toggle.020" = "Bară laterală restrânsă implicit";
-"settings.toggle.021" = "Material transparent";
 "settings.toggle.022" = "Evaluări pe carduri";
 "settings.toggle.023" = "Statistici specificații media";
+"settings.toggle.shelfScrollButtons" = "Butoane de derulare stânga/dreapta";
 "settings.toggle.025" = "Decodare hardware";
 "settings.toggle.031" = "Timp rămas în player";
 "settings.toggle.037" = "Omite automat genericul";
@@ -1294,18 +1296,11 @@
 "tab.search" = "Căutare";
 "tab.servers" = "Servere";
 "tab.settings" = "Configurări";
-"theme.accent.appleMusicRed" = "Roșu muzical clasic";
-"theme.accent.blue" = "Albastru clasic";
-"theme.accent.cyan" = "Cyan auroră";
-"theme.accent.green" = "Verde smarald";
-"theme.accent.indigo" = "Indigo cosmic";
-"theme.accent.monochrome" = "Alb-negru minimalist";
-"theme.accent.orange" = "Portocaliu vibrant";
-"theme.accent.pink" = "Roz de cireș";
-"theme.accent.purple" = "Violet neon";
-"theme.appearance.auto" = "Ca sistemul";
+"theme.appearance.auto" = "Sistem";
 "theme.appearance.dark" = "Întunecat";
-"theme.appearance.light" = "Luminos (implicit)";
+"theme.appearance.darkFrosted" = "Întunecat mat";
+"theme.appearance.light" = "Luminos";
+"theme.appearance.lightFrosted" = "Luminos mat";
 "time.ago.days" = "acum %@ zile";
 "time.ago.hours" = "acum %@ h";
 "time.ago.justWatched" = "Vizionat chiar acum";
@@ -1791,9 +1786,8 @@
 "player.sdrToHdr.vivid" = "Viu";
 "player.superFrame.title" = "Super Frame";
 "player.superFrame.off" = "Oprit";
-"player.superFrame.low" = "Fluid";
-"player.superFrame.medium" = "Standard";
-"player.superFrame.high" = "Ultra";
+"player.superFrame.fps60" = "60 fps";
+"player.superFrame.fps120" = "120 fps";
 "player.superFrame.unavailable" = "Indisponibil pe GPU-ul sau starea termică actuală";
 "player.enhancement.section" = "Îmbunătățire imagine";
 
@@ -1808,3 +1802,45 @@
 "player.statsHud.status.active" = "ACTIV";
 "player.statsHud.status.bypassed" = "OCOLIT";
 "player.statsHud.status.off" = "OPRIT";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "Super Frame flux optic";
+"player.superFrame.engine.aiRIFE" = "Super Frame AI (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "Super Frame AI (Necesită descărcarea modelului...)";
+"player.superFrame.engine.aiUnsupported" = "Super Frame AI (Neacceptat)";
+"player.superFrame.targetFPS" = "Rată de cadre țintă";
+"player.superFrame.status.downloading" = "Se descarcă modelul AI (%d%% · flux optic activ)";
+"player.superFrame.status.verifying" = "Se verifică modelul AI (flux optic activ)";
+"player.superFrame.status.downloadFailed" = "Descărcarea modelului AI a eșuat (flux optic activ)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "AI nu este acceptat pe acest dispozitiv; se folosește fluxul optic";
+"player.superFrame.action.cancelDownload" = "Anulează descărcarea modelului";
+"player.superFrame.summary.ai" = "Super Frame AI · %@";
+"player.superFrame.summary.optical" = "Flux optic · %@";
+"player.superFrame.summary.opticalFallback" = "Flux optic · %@";
+"player.statsHud.superFrameEngine" = "Motor de interpolare";
+"player.statsHud.rifeInferenceMs" = "Timp inferență RIFE";
+"player.statsHud.rifeFallback" = "Motiv rezervă AI";
+
+/* Super Resolution (MetalFX / Anime4K) */
+"player.superResolution.title" = "Super Rezoluție";
+"player.superResolution.off" = "Oprit";
+"player.superResolution.engine.metalFX" = "Apple MetalFX";
+"player.superResolution.engine.metalFXUnsupported" = "Apple MetalFX (Neacceptat)";
+"player.superResolution.engine.anime4K" = "Anime4K";
+"player.superResolution.engine.anime4KUnsupported" = "Anime4K (Neacceptat)";
+"player.superResolution.anime4K.presetSection" = "Mod Anime4K";
+"player.superResolution.anime4K.modeA" = "Mod A (Restaurare clară)";
+"player.superResolution.anime4K.modeB" = "Mod B (Echilibrat fin)";
+"player.superResolution.anime4K.modeC" = "Mod C (Reducere zgomot și upscaling)";
+"player.superResolution.anime4K.modeA.short" = "Mod A";
+"player.superResolution.anime4K.modeB.short" = "Mod B";
+"player.superResolution.anime4K.modeC.short" = "Mod C";
+"player.superResolution.status.metalFXUnsupported" = "MetalFX nu este acceptat pe acest dispozitiv; Anime4K disponibil";
+"player.superResolution.unavailable" = "Super Rezoluție indisponibilă pe GPU-ul sau starea de alimentare actuală";
+"player.superResolution.summary.metalFX" = "MetalFX";
+"player.superResolution.summary.anime4K" = "Anime4K · %@";
+"player.statsHud.section.superResolution" = "Super Rezoluție (SR)";
+"player.statsHud.srEngine" = "Upscaler";
+"player.statsHud.srOutput" = "Rez. de ieșire";
+"player.statsHud.srGpuMs" = "Timp GPU SR";
+"player.statsHud.srMemory" = "Mem. textură SR";

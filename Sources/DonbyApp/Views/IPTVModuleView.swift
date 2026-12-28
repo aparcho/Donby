@@ -170,7 +170,7 @@ public struct IPTVModuleView: View {
                     .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                     .padding(.horizontal, 13)
                     .padding(.vertical, 7)
-                    .background(DonbyGlassPalette.cardBackground(isLight: appState.isLightMode))
+                    .background(DonbyGlassPalette.cardBackground(for: appState.surfaceStyle))
                     .clipShape(Capsule())
                     .overlay(
                         Capsule().strokeBorder(DonbyGlassPalette.separator(isLight: appState.isLightMode), lineWidth: 0.6)
@@ -239,7 +239,7 @@ public struct IPTVModuleView: View {
                 }
             }
         }
-        .background(DonbyGlassPalette.canvas(isLight: appState.isLightMode))
+        .background(DonbyGlassPalette.canvas(for: appState.surfaceStyle))
         .onAppear {
             recomputeFilteredChannels(refreshGroups: true)
             if !savedEPGURL.isEmpty {
@@ -431,11 +431,11 @@ public struct IPTVModuleView: View {
         }
         .padding(24)
         .frame(width: 460)
-        .background(DonbyGlassPalette.canvas(isLight: appState.isLightMode))
+        .background(DonbyWindowBackdrop(style: appState.surfaceStyle, role: .sheet))
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(DonbyGlassPalette.separator(isLight: appState.isLightMode), lineWidth: 0.8)
+                .strokeBorder(DonbyGlassPalette.cardBorder(for: appState.surfaceStyle), lineWidth: 0.8)
         )
     }
 
@@ -470,7 +470,7 @@ public struct IPTVModuleView: View {
                 }
                 .foregroundStyle(DonbyGlassPalette.primaryText(isLight: appState.isLightMode))
                 .padding(12)
-                .background(DonbyGlassPalette.cardBackground(isLight: appState.isLightMode))
+                .background(DonbyGlassPalette.cardBackground(for: appState.surfaceStyle))
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -537,11 +537,11 @@ public struct IPTVModuleView: View {
         }
         .padding(24)
         .frame(width: 480)
-        .background(DonbyGlassPalette.canvas(isLight: appState.isLightMode))
+        .background(DonbyWindowBackdrop(style: appState.surfaceStyle, role: .sheet))
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(DonbyGlassPalette.separator(isLight: appState.isLightMode), lineWidth: 0.8)
+                .strokeBorder(DonbyGlassPalette.cardBorder(for: appState.surfaceStyle), lineWidth: 0.8)
         )
     }
 

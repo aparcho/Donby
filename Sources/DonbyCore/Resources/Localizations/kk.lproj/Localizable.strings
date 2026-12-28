@@ -78,9 +78,13 @@
 "color.level.low" = "Төмен";
 "color.level.medium" = "Орташа";
 "color.level.off" = "Өшірулі";
+"color.look.anime" = "Аниме қанық";
+"color.look.bright" = "Жарық әрі анық";
 "color.look.bwFilm" = "Ақ-қара таспа";
+"color.look.cinemaWarm" = "Кино қанық";
 "color.look.highContrastBW" = "Жоғары контрастты ақ-қара";
 "color.look.original" = "Түпнұсқа бейнелеу";
+"color.look.vivid" = "Қанық";
 "color.mode.auto" = "Авто";
 "color.summary.boost" = "Күшейту (%@)";
 "color.texture.filmGrain" = "Таспа түйіршігі";
@@ -847,7 +851,7 @@
 "player.menu.skip.section" = "Кіріспе, соңғы титрлер және маусым жады";
 "player.menu.skip.set_intro_end" = "Ағымдағы орынды маусым кіріспесінің соңы ету";
 "player.menu.skip.set_outro_start" = "Ағымдағы орынды маусым титрлерінің басы ету";
-"player.menu.speed.item" = "%.2gx жылдамдық";
+"player.menu.speed.item" = "%.3gx жылдамдық";
 "player.menu.speed.title" = "Ойнату жылдамдығын таңдау";
 "player.menu.toggle_fullscreen" = "Толық экран (F)";
 "player.menu.view_logs" = "Жұмыс журналын көру (L)";
@@ -1031,7 +1035,6 @@
 "server.toggle.013" = "Сервер белгішесін көрсету";
 "server.toggle.014" = "Көру уақытын көрсету";
 "server.toggle.015" = "Іздеу өрісін көрсету";
-"server.toggle.016" = "Картаның жарқыл әсері";
 "server.type.feiniu.full" = "fnOS Video (fnOS)";
 "server.type.feiniu.short" = "fnOS Video";
 "server.type.uhdNative" = "UHDNow нативті API";
@@ -1077,7 +1080,6 @@
 "settings.label.014" = "Әдепкі қалта";
 "settings.label.015" = "«Файлдар» бетіне кіргенде әдепкі ашылатын қалта";
 "settings.label.017" = "Сыртқы түр";
-"settings.label.018" = "Акцент түсі";
 "settings.label.019" = "Интерфейс және көрсету";
 "settings.label.026" = "HEVC / H.264 бейнесін VideoToolbox арқылы аппараттық декодтау";
 "settings.label.027" = "Әдепкі таңдалатын нұсқа";
@@ -1152,9 +1154,9 @@
 "settings.toast.072" = "Уақытша кэш тазаланды";
 "settings.toast.084" = "Сурет және метадерек кэші тазаланды";
 "settings.toggle.020" = "Бүйір панельді әдепкіде жию";
-"settings.toggle.021" = "Интерфейстің мөлдір материалы";
 "settings.toggle.022" = "Карталарда рейтингті көрсету";
 "settings.toggle.023" = "Медиа сипаттамалары статистикасын көрсету";
+"settings.toggle.shelfScrollButtons" = "Тізімдерді солға/оңға айналдыру батырмалары";
 "settings.toggle.025" = "Аппараттық декодтауды қолдану";
 "settings.toggle.031" = "Ойнату бетінде қалған уақытты көрсету";
 "settings.toggle.037" = "Кіріспе мен титрлерді автоматты өткізу";
@@ -1294,18 +1296,11 @@
 "tab.search" = "Іздеу";
 "tab.servers" = "Серверлер";
 "tab.settings" = "Баптаулар";
-"theme.accent.appleMusicRed" = "Классикалық қызыл";
-"theme.accent.blue" = "Классикалық көк";
-"theme.accent.cyan" = "Аврора көгілдірі";
-"theme.accent.green" = "Зүмірет жасыл";
-"theme.accent.indigo" = "Ғарыштық индиго";
-"theme.accent.monochrome" = "Минималды монохром";
-"theme.accent.orange" = "Ашық қызғылт сары";
-"theme.accent.pink" = "Сакура қызғылты";
-"theme.accent.purple" = "Неон күлгін";
-"theme.appearance.auto" = "Жүйе бойынша";
+"theme.appearance.auto" = "Жүйелік";
 "theme.appearance.dark" = "Күңгірт";
-"theme.appearance.light" = "Ашық (әдепкі)";
+"theme.appearance.darkFrosted" = "Қою күңгірт әйнек";
+"theme.appearance.light" = "Ашық";
+"theme.appearance.lightFrosted" = "Ашық күңгірт әйнек";
 "time.ago.days" = "%@ күн бұрын";
 "time.ago.hours" = "%@ сағ бұрын";
 "time.ago.justWatched" = "Жаңа ғана көрілді";
@@ -1791,9 +1786,8 @@
 "player.sdrToHdr.vivid" = "Айқын";
 "player.superFrame.title" = "Суперкадр";
 "player.superFrame.off" = "Өшірулі";
-"player.superFrame.low" = "Бірқалыпты";
-"player.superFrame.medium" = "Стандартты";
-"player.superFrame.high" = "Ультра";
+"player.superFrame.fps60" = "60 fps";
+"player.superFrame.fps120" = "120 fps";
 "player.superFrame.unavailable" = "Ағымдағы GPU немесе қызу күйінде қолжетімсіз";
 "player.enhancement.section" = "Кескінді жақсарту";
 
@@ -1808,3 +1802,45 @@
 "player.statsHud.status.active" = "БЕЛСЕНДІ";
 "player.statsHud.status.bypassed" = "АЙНАЛЫП ӨТІЛДІ";
 "player.statsHud.status.off" = "ӨШІРУЛІ";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "Оптикалық ағын суперкадры";
+"player.superFrame.engine.aiRIFE" = "ЖИ Суперкадр (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "ЖИ Суперкадр (модельді жүктеу қажет...)";
+"player.superFrame.engine.aiUnsupported" = "ЖИ Суперкадр (қолдау көрсетілмейді)";
+"player.superFrame.targetFPS" = "Мақсатты кадр жиілігі";
+"player.superFrame.status.downloading" = "ЖИ моделі жүктелуде (%d%% · оптикалық ағын қосулы)";
+"player.superFrame.status.verifying" = "ЖИ моделі тексерілуде (оптикалық ағын қосулы)";
+"player.superFrame.status.downloadFailed" = "ЖИ моделін жүктеу сәтсіз аяқталды (оптикалық ағын қосулы)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "Құрылғы ЖИ қолдамайды, оптикалық ағын автоматты қолданылады";
+"player.superFrame.action.cancelDownload" = "Модель жүктеуден бас тарту";
+"player.superFrame.summary.ai" = "ЖИ Суперкадр · %@";
+"player.superFrame.summary.optical" = "Оптикалық ағын · %@";
+"player.superFrame.summary.opticalFallback" = "Оптикалық ағын · %@";
+"player.statsHud.superFrameEngine" = "Интерполяция қозғалтқышы";
+"player.statsHud.rifeInferenceMs" = "RIFE есептеу уақыты";
+"player.statsHud.rifeFallback" = "ЖИ шегіну себебі";
+
+/* Super Resolution (MetalFX / Anime4K) */
+"player.superResolution.title" = "Суперажыратымдылық";
+"player.superResolution.off" = "Өшірулі";
+"player.superResolution.engine.metalFX" = "Apple MetalFX";
+"player.superResolution.engine.metalFXUnsupported" = "Apple MetalFX (қолдау көрсетілмейді)";
+"player.superResolution.engine.anime4K" = "Anime4K";
+"player.superResolution.engine.anime4KUnsupported" = "Anime4K (қолдау көрсетілмейді)";
+"player.superResolution.anime4K.presetSection" = "Anime4K режимі";
+"player.superResolution.anime4K.modeA" = "A режимі (айқын қалпына келтіру)";
+"player.superResolution.anime4K.modeB" = "B режимі (жұмсақ теңгерім)";
+"player.superResolution.anime4K.modeC" = "C режимі (шуды азайту және үлкейту)";
+"player.superResolution.anime4K.modeA.short" = "A режимі";
+"player.superResolution.anime4K.modeB.short" = "B режимі";
+"player.superResolution.anime4K.modeC.short" = "C режимі";
+"player.superResolution.status.metalFXUnsupported" = "Бұл құрылғыда MetalFX қолдау көрсетілмейді; Anime4K қолжетімді";
+"player.superResolution.unavailable" = "Ағымдағы GPU немесе қуат күйінде суперажыратымдылық қолжетімсіз";
+"player.superResolution.summary.metalFX" = "MetalFX";
+"player.superResolution.summary.anime4K" = "Anime4K · %@";
+"player.statsHud.section.superResolution" = "Суперажыратымдылық (SR)";
+"player.statsHud.srEngine" = "Апскейлер";
+"player.statsHud.srOutput" = "Шығыс ажыратымдылығы";
+"player.statsHud.srGpuMs" = "SR GPU уақыты";
+"player.statsHud.srMemory" = "SR текстура жады";

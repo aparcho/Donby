@@ -196,8 +196,10 @@ public final class AppState: ObservableObject {
     }
     var saveServersDebounceTask: Task<Void, Never>? = nil
     var inFlightServersSaveTask: Task<Void, Never>? = nil
+    let serversSaveGate = PersistenceGenerationGate()
     var saveWatchHistoryTask: Task<Void, Never>? = nil
     var inFlightWatchHistorySaveTask: Task<Void, Never>? = nil
+    let watchHistorySaveGate = PersistenceGenerationGate()
     var lastRecordedWatchItemId: String? = nil
     var lastRecordedWatchPosition: Double = -1.0
     var lastRecordedWatchDate: Date = .distantPast
@@ -213,13 +215,16 @@ public final class AppState: ObservableObject {
     @AppStorage("donby.displayServerIcon") public var displayServerIcon: Bool = true
     @AppStorage("donby.displayWatchTime") public var displayWatchTime: Bool = true
     @AppStorage("donby.displaySearchBox") public var displaySearchBox: Bool = true
-    @AppStorage("donby.displayAeroGlass") public var displayAeroGlass: Bool = true
     @AppStorage("donby.hideEncryptedServers") public var hideEncryptedServers: Bool = false
 
-    @AppStorage("donby.themeColor.v2") public var themeColorRaw: String = AppThemeColor.monochrome.rawValue
     @AppStorage("donby.appearanceMode.v2") public var appearanceModeRaw: String = AppAppearanceMode.light.rawValue
+    @Published public private(set) var systemIsDark: Bool = false
+    private var appearanceObservation: NSKeyValueObservation? = nil
+    private var systemThemeNotificationCancellable: AnyCancellable? = nil
     @AppStorage("donby.showCarousel") public var showCarousel: Bool = true
-    @AppStorage("donby.mdblistAPIKey") public var mdblistAPIKey: String = ""
+    @Published public var mdblistAPIKey: String = "" {
+        didSet { if !isLoadingFromDisk { MDBListCredentialStore.shared.save(mdblistAPIKey) } }
+    }
     @AppStorage("donby.showMyMedia") public var showMyMedia: Bool = true {
         didSet { if !isLoadingFromDisk { refreshCachedHomeShelvesIfNeeded() } }
     }
@@ -239,6 +244,7 @@ public final class AppState: ObservableObject {
     }
     @AppStorage("donby.showResolutionBadge") public var showResolutionBadge: Bool = true
     @AppStorage("donby.showRatingBadge") public var showRatingBadge: Bool = true
+    @AppStorage("donby.showShelfScrollButtons") public var showShelfScrollButtons: Bool = false
     @AppStorage("donby.controlBarStyle") public var controlBarStyleRaw: String = ControlBarPositionStyle.float.rawValue
     @AppStorage("donby.showRemainingTime") public var showRemainingTime: Bool = false
     @AppStorage("donby.detailedStatsHUD.v1") public var showDetailedStatsHUD: Bool = false
@@ -333,9 +339,8 @@ public final class AppState: ObservableObject {
     @AppStorage("donby.autoDeleteAutoArchivedAfterPlayback") public var autoDeleteAutoArchivedAfterPlayback: Bool = false
     @Published public var serverCapabilities: [UUID: ServerDeliveryCapabilities] = [:]
 
-    public static var appleMusicRed: Color {
-        let rgb = ThemeColorPalette.appleMusicRedRGB
-        return Color(red: rgb.r, green: rgb.g, blue: rgb.b)
+    private static func detectSystemIsDark() -> Bool {
+        NSApplication.shared.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
     }
 
     public var appearanceMode: AppAppearanceMode {
@@ -346,53 +351,46 @@ public final class AppState: ObservableObject {
         }
     }
 
+    public var surfaceStyle: DonbySurfaceStyle {
+        appearanceMode.resolvedSurface(systemIsDark: systemIsDark)
+    }
+
     public var isLightMode: Bool {
-        switch appearanceMode {
-        case .light: return true
-        case .dark: return false
-        case .auto:
-            return NSApp.effectiveAppearance.name.rawValue.lowercased().contains("dark") == false
-        }
+        surfaceStyle.isLight
+    }
+
+    public var isFrostedMode: Bool {
+        surfaceStyle.isFrosted
     }
 
     public var colorScheme: ColorScheme? {
         switch appearanceMode {
-        case .light: return .light
-        case .dark: return .dark
+        case .light, .lightFrosted: return .light
+        case .dark, .darkFrosted: return .dark
         case .auto: return nil
         }
     }
 
     public var accentColor: Color {
-        let theme = AppThemeColor(rawValue: themeColorRaw) ?? .monochrome
-        if theme == .monochrome {
-            return isLightMode ? Color(white: 0.12) : Color.white
-        }
-        let rgb = ThemeColorPalette.color(for: theme)
-        return Color(red: rgb.r, green: rgb.g, blue: rgb.b)
+        isLightMode ? Color(white: 0.12) : Color.white
     }
 
     public var isMonochromeTheme: Bool {
-        themeColorRaw == AppThemeColor.monochrome.rawValue
+        true
     }
 
     public var accentTextColor: Color {
-        if isMonochromeTheme && !isLightMode {
-            return .black
-        }
-        return .white
+        isLightMode ? .white : Color(red: 0.094, green: 0.106, blue: 0.141)
     }
 
     /// Accent color for elements on dark media artwork scrims (smoked badges, progress bars, hearts).
-    /// Monochrome always resolves to pure white so Light Mode stays legible on dark overlays.
     public var overlayAccentColor: Color {
-        isMonochromeTheme ? .white : accentColor
+        .white
     }
 
     /// Accent color for icons rendered on always-white surfaces (e.g. LiquidGlassCircleButton).
-    /// Monochrome always resolves to dark ink so Dark Mode never renders white-on-white.
     public var lightSurfaceAccentColor: Color {
-        isMonochromeTheme ? Color(red: 0.12, green: 0.12, blue: 0.14) : accentColor
+        Color(red: 0.12, green: 0.12, blue: 0.14)
     }
 
     public var preferredVersionPreset: PreferredVersionPreset {
@@ -422,10 +420,12 @@ public final class AppState: ObservableObject {
         DonbyCardAppearance(
             server: server,
             isLightMode: isLightMode,
+            surfaceStyle: surfaceStyle,
             accentColor: accentColor,
             accentTextColor: accentTextColor,
             showResolutionBadge: showResolutionBadge,
             showRatingBadge: showRatingBadge,
+            showShelfScrollButtons: showShelfScrollButtons,
             isMonochromeTheme: isMonochromeTheme,
             downloadStatusIndex: index
         )
@@ -472,10 +472,24 @@ public final class AppState: ObservableObject {
 
     public init() {
         AppState.sharedInstance = self
+        self.systemIsDark = Self.detectSystemIsDark()
+        let syncSystemAppearance: @MainActor () -> Void = { [weak self] in
+            guard let self else { return }
+            let nextDark = Self.detectSystemIsDark()
+            if self.systemIsDark != nextDark { self.systemIsDark = nextDark }
+        }
+        self.appearanceObservation = NSApplication.shared.observe(\.effectiveAppearance, options: [.new]) { _, _ in
+            Task { @MainActor in syncSystemAppearance() }
+        }
+        self.systemThemeNotificationCancellable = DistributedNotificationCenter.default()
+            .publisher(for: Notification.Name("AppleInterfaceThemeChangedNotification"))
+            .receive(on: RunLoop.main)
+            .sink { _ in syncSystemAppearance() }
         DonbyAppExtensionCenter.shared.installCompiledExtensionsIfNeeded()
         self.isSidebarCollapsed = UserDefaults.standard.bool(forKey: "donby.defaultSidebarCollapsed")
         self.searchHistory = UserDefaults.standard.stringArray(forKey: searchHistoryStorageKey) ?? []
         isLoadingFromDisk = true
+        self.mdblistAPIKey = MDBListCredentialStore.shared.load()
         loadServersFromDisk()
         loadLocalFoldersFromDisk()
         let tabLayout = SidebarOrderingPolicy.loadSidebarTabLayout()
@@ -550,10 +564,7 @@ public final class AppState: ObservableObject {
             }
         }
 
-        Task {
-            try? await Task.sleep(nanoseconds: 3_000_000_000)
-            await AppUpdateManager.shared.checkForUpdatesIfAutoEnabled()
-        }
+        AppUpdateManager.shared.startAutoUpdateMonitoring()
 
         AppUpdateManager.shared.onBeforeTerminationForUpdate = { [weak self] in
             self?.prepareForTermination()
@@ -683,23 +694,28 @@ public final class AppState: ObservableObject {
     private func dispatchServersWriteOffMainActor() {
         let snapshot = servers
         let key = serversStorageKey
+        let gate = serversSaveGate
+        let generation = gate.nextGeneration()
         let previousTask = inFlightServersSaveTask
         inFlightServersSaveTask = Task.detached(priority: .utility) {
             _ = await previousTask?.value
-            Self.persistServersSnapshot(snapshot, storageKey: key)
+            Self.persistServersSnapshot(snapshot, storageKey: key, gate: gate, generation: generation)
         }
     }
 
     private func flushServersToDiskSync() {
         saveServersDebounceTask?.cancel()
         saveServersDebounceTask = nil
-        Self.persistServersSnapshot(servers, storageKey: serversStorageKey)
+        let generation = serversSaveGate.nextGeneration()
+        Self.persistServersSnapshot(servers, storageKey: serversStorageKey, gate: serversSaveGate, generation: generation)
     }
 
-    private nonisolated static func persistServersSnapshot(_ snapshot: [EmbyServerConfig], storageKey: String) {
-        let sanitized = ServerCredentialStore.shared.persistSecretsAndSanitizeForDefaults(snapshot)
-        if let data = try? JSONEncoder().encode(sanitized) {
-            UserDefaults.standard.set(data, forKey: storageKey)
+    private nonisolated static func persistServersSnapshot(_ snapshot: [EmbyServerConfig], storageKey: String, gate: PersistenceGenerationGate, generation: UInt64) {
+        gate.commitIfLatest(generation) {
+            let sanitized = ServerCredentialStore.shared.persistSecretsAndSanitizeForDefaults(snapshot)
+            if let data = try? JSONEncoder().encode(sanitized) {
+                UserDefaults.standard.set(data, forKey: storageKey)
+            }
         }
     }
 

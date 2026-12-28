@@ -78,9 +78,13 @@
 "color.level.low" = "Thấp";
 "color.level.medium" = "Trung bình";
 "color.level.off" = "Tắt";
+"color.look.anime" = "Anime rực rỡ";
+"color.look.bright" = "Sáng trong";
 "color.look.bwFilm" = "Phim đen trắng";
+"color.look.cinemaWarm" = "Điện ảnh rực rỡ";
 "color.look.highContrastBW" = "Đen trắng tương phản cao";
 "color.look.original" = "Gốc";
+"color.look.vivid" = "Sống động";
 "color.mode.auto" = "Tự động";
 "color.summary.boost" = "Tăng cường (%@)";
 "color.texture.filmGrain" = "Hạt phim";
@@ -847,7 +851,7 @@
 "player.menu.skip.section" = "Mở đầu, phần kết và ghi nhớ theo mùa";
 "player.menu.skip.set_intro_end" = "Đặt vị trí hiện tại là điểm kết thúc mở đầu của mùa";
 "player.menu.skip.set_outro_start" = "Đặt vị trí hiện tại là điểm bắt đầu phần kết của mùa";
-"player.menu.speed.item" = "Tốc độ %.2gx";
+"player.menu.speed.item" = "Tốc độ %.3gx";
 "player.menu.speed.title" = "Chọn tốc độ phát";
 "player.menu.toggle_fullscreen" = "Bật/tắt toàn màn hình (F)";
 "player.menu.view_logs" = "Xem nhật ký hoạt động (L)";
@@ -1031,7 +1035,6 @@
 "server.toggle.013" = "Hiện biểu tượng máy chủ";
 "server.toggle.014" = "Hiện thời gian xem";
 "server.toggle.015" = "Hiện ô tìm kiếm";
-"server.toggle.016" = "Hiệu ứng phát sáng trên thẻ";
 "server.type.feiniu.full" = "fnOS Video (fnOS)";
 "server.type.feiniu.short" = "fnOS Video";
 "server.type.uhdNative" = "API gốc UHDNow";
@@ -1077,7 +1080,6 @@
 "settings.label.014" = "Thư mục mặc định";
 "settings.label.015" = "Thư mục mở mặc định khi vào trang “Tệp”";
 "settings.label.017" = "Giao diện";
-"settings.label.018" = "Màu nhấn";
 "settings.label.019" = "Giao diện và hiển thị";
 "settings.label.026" = "Giải mã video HEVC / H.264 bằng tăng tốc phần cứng VideoToolbox";
 "settings.label.027" = "Phiên bản ưu tiên mặc định";
@@ -1152,9 +1154,9 @@
 "settings.toast.072" = "Đã xóa bộ nhớ đệm tạm";
 "settings.toast.084" = "Đã xóa bộ nhớ đệm hình ảnh và siêu dữ liệu";
 "settings.toggle.020" = "Thu gọn thanh bên mặc định";
-"settings.toggle.021" = "Chất liệu trong suốt";
 "settings.toggle.022" = "Hiện điểm đánh giá trên thẻ";
 "settings.toggle.023" = "Hiện thống kê thông số media";
+"settings.toggle.shelfScrollButtons" = "Nút cuộn trái/phải cho danh sách";
 "settings.toggle.025" = "Dùng giải mã phần cứng";
 "settings.toggle.031" = "Hiện thời gian còn lại khi phát";
 "settings.toggle.037" = "Tự động bỏ qua phần mở đầu và phần kết";
@@ -1294,18 +1296,11 @@
 "tab.search" = "Tìm kiếm";
 "tab.servers" = "Máy chủ";
 "tab.settings" = "Cài đặt";
-"theme.accent.appleMusicRed" = "Đỏ âm nhạc";
-"theme.accent.blue" = "Xanh dương";
-"theme.accent.cyan" = "Xanh cực quang";
-"theme.accent.green" = "Xanh ngọc lục bảo";
-"theme.accent.indigo" = "Chàm không gian";
-"theme.accent.monochrome" = "Đen trắng tối giản";
-"theme.accent.orange" = "Cam năng động";
-"theme.accent.pink" = "Hồng anh đào";
-"theme.accent.purple" = "Tím neon";
-"theme.appearance.auto" = "Theo hệ thống";
+"theme.appearance.auto" = "Hệ thống";
 "theme.appearance.dark" = "Tối";
-"theme.appearance.light" = "Sáng (mặc định)";
+"theme.appearance.darkFrosted" = "Tối kính mờ";
+"theme.appearance.light" = "Sáng";
+"theme.appearance.lightFrosted" = "Sáng kính mờ";
 "time.ago.days" = "%@ ngày trước";
 "time.ago.hours" = "%@ giờ trước";
 "time.ago.justWatched" = "Vừa xem";
@@ -1791,9 +1786,8 @@
 "player.sdrToHdr.vivid" = "Sống động";
 "player.superFrame.title" = "Siêu khung hình";
 "player.superFrame.off" = "Tắt";
-"player.superFrame.low" = "Mượt";
-"player.superFrame.medium" = "Tiêu chuẩn";
-"player.superFrame.high" = "Tối đa";
+"player.superFrame.fps60" = "60 fps";
+"player.superFrame.fps120" = "120 fps";
 "player.superFrame.unavailable" = "Không khả dụng với GPU hoặc trạng thái nhiệt hiện tại";
 "player.enhancement.section" = "Tăng cường hình ảnh";
 
@@ -1808,3 +1802,45 @@
 "player.statsHud.status.active" = "HOẠT ĐỘNG";
 "player.statsHud.status.bypassed" = "BỊ BỎ QUA";
 "player.statsHud.status.off" = "TẮT";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "Siêu khung hình luồng quang học";
+"player.superFrame.engine.aiRIFE" = "Siêu khung hình AI (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "Siêu khung hình AI (Cần tải mô hình...)";
+"player.superFrame.engine.aiUnsupported" = "Siêu khung hình AI (Không hỗ trợ)";
+"player.superFrame.targetFPS" = "Tốc độ khung hình mục tiêu";
+"player.superFrame.status.downloading" = "Đang tải mô hình AI (%d%% · tạm dùng luồng quang học)";
+"player.superFrame.status.verifying" = "Đang xác minh mô hình AI (tạm dùng luồng quang học)";
+"player.superFrame.status.downloadFailed" = "Tải mô hình AI thất bại (tạm dùng luồng quang học)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "Thiết bị không hỗ trợ AI, tự động dùng luồng quang học";
+"player.superFrame.action.cancelDownload" = "Hủy tải mô hình";
+"player.superFrame.summary.ai" = "Siêu khung hình AI · %@";
+"player.superFrame.summary.optical" = "Luồng quang học · %@";
+"player.superFrame.summary.opticalFallback" = "Luồng quang học · %@";
+"player.statsHud.superFrameEngine" = "Bộ nội suy khung hình";
+"player.statsHud.rifeInferenceMs" = "Thời gian suy luận RIFE";
+"player.statsHud.rifeFallback" = "Lý do dự phòng AI";
+
+/* Super Resolution (MetalFX / Anime4K) */
+"player.superResolution.title" = "Siêu phân giải";
+"player.superResolution.off" = "Tắt";
+"player.superResolution.engine.metalFX" = "Apple MetalFX";
+"player.superResolution.engine.metalFXUnsupported" = "Apple MetalFX (Không hỗ trợ)";
+"player.superResolution.engine.anime4K" = "Anime4K";
+"player.superResolution.engine.anime4KUnsupported" = "Anime4K (Không hỗ trợ)";
+"player.superResolution.anime4K.presetSection" = "Chế độ Anime4K";
+"player.superResolution.anime4K.modeA" = "Chế độ A (Phục hồi sắc nét)";
+"player.superResolution.anime4K.modeB" = "Chế độ B (Cân bằng mềm mại)";
+"player.superResolution.anime4K.modeC" = "Chế độ C (Khử nhiễu & nâng độ phân giải)";
+"player.superResolution.anime4K.modeA.short" = "Chế độ A";
+"player.superResolution.anime4K.modeB.short" = "Chế độ B";
+"player.superResolution.anime4K.modeC.short" = "Chế độ C";
+"player.superResolution.status.metalFXUnsupported" = "Thiết bị này không hỗ trợ MetalFX; có thể dùng Anime4K";
+"player.superResolution.unavailable" = "Siêu phân giải không khả dụng với GPU hoặc trạng thái nguồn hiện tại";
+"player.superResolution.summary.metalFX" = "MetalFX";
+"player.superResolution.summary.anime4K" = "Anime4K · %@";
+"player.statsHud.section.superResolution" = "Siêu phân giải (SR)";
+"player.statsHud.srEngine" = "Bộ nâng phân giải";
+"player.statsHud.srOutput" = "Độ phân giải đầu ra";
+"player.statsHud.srGpuMs" = "Thời gian GPU SR";
+"player.statsHud.srMemory" = "Bộ nhớ kết cấu SR";

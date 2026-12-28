@@ -78,9 +78,13 @@
 "color.level.low" = "Laag";
 "color.level.medium" = "Gemiddeld";
 "color.level.off" = "Uit";
+"color.look.anime" = "Anime levendig";
+"color.look.bright" = "Helder en licht";
 "color.look.bwFilm" = "Zwart-witfilm";
+"color.look.cinemaWarm" = "Bioscoop levendig";
 "color.look.highContrastBW" = "Zwart-wit hoog contrast";
 "color.look.original" = "Origineel";
+"color.look.vivid" = "Levendig";
 "color.mode.auto" = "Automatisch";
 "color.summary.boost" = "Versterkt (%@)";
 "color.texture.filmGrain" = "Filmkorrel";
@@ -847,7 +851,7 @@
 "player.menu.skip.section" = "Intro, aftiteling en seizoensgeheugen";
 "player.menu.skip.set_intro_end" = "Stel huidige positie in als einde intro";
 "player.menu.skip.set_outro_start" = "Stel huidige positie in als begin aftiteling";
-"player.menu.speed.item" = "%.2gx";
+"player.menu.speed.item" = "%.3gx";
 "player.menu.speed.title" = "Kies afspeelsnelheid";
 "player.menu.toggle_fullscreen" = "Volledig scherm (F)";
 "player.menu.view_logs" = "Toon logboek (L)";
@@ -1031,7 +1035,6 @@
 "server.toggle.013" = "Toon serverpictogram";
 "server.toggle.014" = "Toon kijktijd";
 "server.toggle.015" = "Toon zoekveld";
-"server.toggle.016" = "Gloed op kaarten";
 "server.type.feiniu.full" = "fnOS Video (fnOS)";
 "server.type.feiniu.short" = "fnOS Video";
 "server.type.uhdNative" = "UHDNow native API";
@@ -1077,7 +1080,6 @@
 "settings.label.014" = "Standaardmap";
 "settings.label.015" = "Map die standaard opent in ‘Bestanden’";
 "settings.label.017" = "Weergave";
-"settings.label.018" = "Accentkleur";
 "settings.label.019" = "Interface en weergave";
 "settings.label.026" = "Decodeer HEVC / H.264 met hardwareversnelling via VideoToolbox";
 "settings.label.027" = "Voorkeursversie";
@@ -1152,9 +1154,9 @@
 "settings.toast.072" = "Tijdelijke cache gewist";
 "settings.toast.084" = "Afbeeldingen- en metadatacache gewist";
 "settings.toggle.020" = "Navigatiekolom standaard ingeklapt";
-"settings.toggle.021" = "Transparante materialen";
 "settings.toggle.022" = "Toon beoordelingen op kaarten";
 "settings.toggle.023" = "Toon mediaspecificaties";
+"settings.toggle.shelfScrollButtons" = "Knoppen voor horizontaal scrollen";
 "settings.toggle.025" = "Gebruik hardwaredecodering";
 "settings.toggle.031" = "Toon resterende tijd in speler";
 "settings.toggle.037" = "Sla intro en aftiteling automatisch over";
@@ -1294,18 +1296,11 @@
 "tab.search" = "Zoeken";
 "tab.servers" = "Servers";
 "tab.settings" = "Instellingen";
-"theme.accent.appleMusicRed" = "Muziekrood";
-"theme.accent.blue" = "Blauw";
-"theme.accent.cyan" = "Poolcyaan";
-"theme.accent.green" = "Smaragdgroen";
-"theme.accent.indigo" = "Diep indigo";
-"theme.accent.monochrome" = "Zwart-wit";
-"theme.accent.orange" = "Oranje";
-"theme.accent.pink" = "Kersenroze";
-"theme.accent.purple" = "Neonpaars";
 "theme.appearance.auto" = "Systeem";
 "theme.appearance.dark" = "Donker";
-"theme.appearance.light" = "Licht (standaard)";
+"theme.appearance.darkFrosted" = "Donker matglas";
+"theme.appearance.light" = "Licht";
+"theme.appearance.lightFrosted" = "Licht matglas";
 "time.ago.days" = "%@ dagen geleden";
 "time.ago.hours" = "%@ uur geleden";
 "time.ago.justWatched" = "Zojuist bekeken";
@@ -1791,9 +1786,8 @@
 "player.sdrToHdr.vivid" = "Levendig";
 "player.superFrame.title" = "Super Frame";
 "player.superFrame.off" = "Uit";
-"player.superFrame.low" = "Vloeiend";
-"player.superFrame.medium" = "Standaard";
-"player.superFrame.high" = "Ultra";
+"player.superFrame.fps60" = "60 fps";
+"player.superFrame.fps120" = "120 fps";
 "player.superFrame.unavailable" = "Niet beschikbaar voor huidige GPU of temperatuur";
 "player.enhancement.section" = "Beeldverbetering";
 
@@ -1808,3 +1802,45 @@
 "player.statsHud.status.active" = "ACTIEF";
 "player.statsHud.status.bypassed" = "OMZEILD";
 "player.statsHud.status.off" = "UIT";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "Optische stroming Super Frame";
+"player.superFrame.engine.aiRIFE" = "AI Super Frame (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "AI Super Frame (Modeldownload vereist...)";
+"player.superFrame.engine.aiUnsupported" = "AI Super Frame (Niet ondersteund)";
+"player.superFrame.targetFPS" = "Doelframesnelheid";
+"player.superFrame.status.downloading" = "AI-model downloaden (%d%% · optische stroming actief)";
+"player.superFrame.status.verifying" = "AI-model verifiëren (optische stroming actief)";
+"player.superFrame.status.downloadFailed" = "Download van AI-model mislukt (optische stroming actief)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "AI niet ondersteund op dit apparaat; optische stroming gebruikt";
+"player.superFrame.action.cancelDownload" = "Modeldownload annuleren";
+"player.superFrame.summary.ai" = "AI Super Frame · %@";
+"player.superFrame.summary.optical" = "Optische stroming · %@";
+"player.superFrame.summary.opticalFallback" = "Optische stroming · %@";
+"player.statsHud.superFrameEngine" = "Interpolatie-engine";
+"player.statsHud.rifeInferenceMs" = "RIFE-inferentietijd";
+"player.statsHud.rifeFallback" = "Reden AI-fallback";
+
+/* Super Resolution (MetalFX / Anime4K) */
+"player.superResolution.title" = "Superresolutie";
+"player.superResolution.off" = "Uit";
+"player.superResolution.engine.metalFX" = "Apple MetalFX";
+"player.superResolution.engine.metalFXUnsupported" = "Apple MetalFX (Niet ondersteund)";
+"player.superResolution.engine.anime4K" = "Anime4K";
+"player.superResolution.engine.anime4KUnsupported" = "Anime4K (Niet ondersteund)";
+"player.superResolution.anime4K.presetSection" = "Anime4K-modus";
+"player.superResolution.anime4K.modeA" = "Modus A (Scherp herstel)";
+"player.superResolution.anime4K.modeB" = "Modus B (Zacht gebalanceerd)";
+"player.superResolution.anime4K.modeC" = "Modus C (Ruisonderdrukking & upscale)";
+"player.superResolution.anime4K.modeA.short" = "Modus A";
+"player.superResolution.anime4K.modeB.short" = "Modus B";
+"player.superResolution.anime4K.modeC.short" = "Modus C";
+"player.superResolution.status.metalFXUnsupported" = "MetalFX wordt niet ondersteund op dit apparaat; Anime4K beschikbaar";
+"player.superResolution.unavailable" = "Superresolutie niet beschikbaar bij huidige GPU of energiestatus";
+"player.superResolution.summary.metalFX" = "MetalFX";
+"player.superResolution.summary.anime4K" = "Anime4K · %@";
+"player.statsHud.section.superResolution" = "Superresolutie (SR)";
+"player.statsHud.srEngine" = "Upscaler";
+"player.statsHud.srOutput" = "Uitvoerresolutie";
+"player.statsHud.srGpuMs" = "SR GPU-tijd";
+"player.statsHud.srMemory" = "SR-textuurgeheugen";

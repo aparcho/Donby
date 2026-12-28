@@ -80,7 +80,7 @@ public struct EmbyMainView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(DonbyGlassPalette.canvas(isLight: appState.isLightMode))
+            .background(DonbyGlassPalette.canvas(for: appState.surfaceStyle))
             .opacity(hasLibrary ? 0 : 1)
             .allowsHitTesting(!hasLibrary)
             .accessibilityHidden(hasLibrary)
@@ -140,15 +140,20 @@ public struct EmbyMainView: View {
                 while !Task.isCancelled {
                     try? await Task.sleep(nanoseconds: 60_000_000_000)
                     guard !Task.isCancelled else { break }
+                    guard NSApp.isActive else { continue }
                     appState.rotateHomeCarouselIfNeededForCurrentHour()
                 }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                guard appState.activeServer != nil else { return }
+                appState.rotateHomeCarouselIfNeededForCurrentHour()
             }
 
             if let library = appState.selectedLibrary {
                 MLibListView(library: library)
                     .id(library.id)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(DonbyGlassPalette.canvas(isLight: appState.isLightMode))
+                    .background(DonbyGlassPalette.canvas(for: appState.surfaceStyle))
                     .transition(.opacity)
             }
         }
@@ -255,6 +260,7 @@ public struct EmbyMainView: View {
                         Toggle(L10n.t("home.main.toggle.012", "显示继续观看"), isOn: $appState.showContinueWatching)
                         Toggle(L10n.t("home.main.toggle.013", "显示我的收藏"), isOn: $appState.showFavorites)
                         Toggle(L10n.t("home.main.toggle.014", "隐藏已观看项目"), isOn: $appState.hideWatchedInLatest)
+                        Toggle(L10n.t("settings.toggle.shelfScrollButtons", "列表左右翻页按钮"), isOn: $appState.showShelfScrollButtons)
                         Divider()
                         Button {
                             showViewOptionsPopover = false
@@ -297,7 +303,7 @@ public struct EmbyMainView: View {
         }
         .padding(.horizontal, 24)
         .frame(height: 54)
-        .background(DonbyGlassPalette.canvas(isLight: appState.isLightMode))
+        .background(DonbyGlassPalette.canvas(for: appState.surfaceStyle))
     }
 
     private func scheduleInlineSearchResultsUpdate(debounceNanoseconds: UInt64) {
@@ -505,11 +511,11 @@ public struct EmbyMainView: View {
             }
         }
         .padding(14)
-        .background(DonbyGlassPalette.cardBackground(isLight: appState.isLightMode))
+        .background(DonbyGlassPalette.cardBackground(for: appState.surfaceStyle))
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(DonbyGlassPalette.separator(isLight: appState.isLightMode), lineWidth: 0.75)
+                .strokeBorder(DonbyGlassPalette.cardBorder(for: appState.surfaceStyle), lineWidth: 0.75)
         )
     }
 

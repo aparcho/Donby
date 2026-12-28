@@ -15,6 +15,7 @@ public final class DKMetalLayerView: NSView {
     // Unified HDR/DoVi/SDR YCbCr pipeline, BGRA fallback pipeline, and linear-blended subtitle overlay pipeline
     var pipelineVideoMaster: MTLRenderPipelineState?
     var pipelineBGRA: MTLRenderPipelineState?
+    var pipelineLinearP3: MTLRenderPipelineState?
     var pipelineSubtitle: MTLRenderPipelineState?
 
     let renderLock = NSLock()
@@ -91,6 +92,7 @@ public final class DKMetalLayerView: NSView {
     private var _frameSeed: UInt32 = 0
     internal var sceneLuminanceAnalyzer: DKSceneLuminanceAnalyzer?
     internal var superFrameEngine: DKSuperFrameEngine?
+    internal let rifeState = DKRIFELayerState()
     private var cachedViewPointSize: CGSize = .zero
     private var subtitleLiftDirty: Bool = false
 
@@ -288,7 +290,9 @@ public final class DKMetalLayerView: NSView {
             if subBottomNDC < controlsTopNDC {
                 let rawLift = controlsTopNDC - subBottomNDC
                 let maxLift = max(0.0, 0.92 - subTopNDC)
-                targetNDC = min(maxLift, max(0.0, rawLift))
+                let clampedLift = min(maxLift, max(0.0, rawLift))
+                let drawH = Float(max(1.0, cachedDrawableSize.height))
+                targetNDC = (clampedLift * 0.5 * drawH).rounded() * 2.0 / drawH
             } else {
                 targetNDC = 0.0
             }
@@ -614,6 +618,9 @@ public final class DKMetalLayerView: NSView {
         liveResizeWorkItem = nil
         lastDrawableResizeUptime = now
 
+        if metalLayer.contentsScale != scale {
+            metalLayer.contentsScale = scale
+        }
         if metalLayer.drawableSize != targetSize {
             metalLayer.drawableSize = targetSize
         }
@@ -774,11 +781,13 @@ public final class DKMetalLayerView: NSView {
             self.sceneLuminanceAnalyzer = nil
             self.superFrameEngine?.teardown()
             self.superFrameEngine = nil
+            self.rifeState.teardown()
         }
 
         if let pipelines = config.pipelines {
             self.pipelineVideoMaster = pipelines.videoPipeline
             self.pipelineBGRA = pipelines.bgraPipeline
+            self.pipelineLinearP3 = pipelines.linearP3Pipeline
             self.pipelineSubtitle = pipelines.subPipeline
         } else {
             print("[DonbyMetal] Pipeline create failed for format \(config.pixelFormat.rawValue)")

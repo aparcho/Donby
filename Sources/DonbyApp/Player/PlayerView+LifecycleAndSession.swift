@@ -103,11 +103,11 @@ extension PlayerView {
         let livePos = autoHideBox.liveCurrentTime
         let dur = telemetryBox.duration
         guard dur > 90, livePos >= max(dur * 0.72, dur - 120) else { return }
-        guard let idx = session.episodesQueue.firstIndex(where: { $0.id == currentItem.id }),
-              session.episodesQueue.indices.contains(idx + 1) else {
+        guard let idx = episodesQueue.firstIndex(where: { $0.id == currentItem.id }),
+              episodesQueue.indices.contains(idx + 1) else {
             return
         }
-        let nextEp = session.episodesQueue[idx + 1]
+        let nextEp = episodesQueue[idx + 1]
         let server = resolvedServer
         if DonbyDownloadManager.shared.completedEntry(for: nextEp.id, serverId: server.id) != nil {
             return
@@ -228,8 +228,8 @@ extension PlayerView {
         }()
 
         let hasNextEp: Bool = {
-            if let idx = session.episodesQueue.firstIndex(where: { $0.id == currentItem.id }) {
-                return session.episodesQueue.indices.contains(idx + 1)
+            if let idx = episodesQueue.firstIndex(where: { $0.id == currentItem.id }) {
+                return episodesQueue.indices.contains(idx + 1)
             }
             return false
         }()
@@ -254,9 +254,9 @@ extension PlayerView {
         if let outroStart, livePos >= outroStart, livePos < dur - 2.0, hasNextEp {
             if pref.mode == .automatic && appState.autoNextEpisode && !didAutoSkipOutroForCurrentItem {
                 didAutoSkipOutroForCurrentItem = true
-                if let idx = session.episodesQueue.firstIndex(where: { $0.id == currentItem.id }),
-                   session.episodesQueue.indices.contains(idx + 1) {
-                    let nextEp = session.episodesQueue[idx + 1]
+                if let idx = episodesQueue.firstIndex(where: { $0.id == currentItem.id }),
+                   episodesQueue.indices.contains(idx + 1) {
+                    let nextEp = episodesQueue[idx + 1]
                     appState.showToast(L10n.f("player.toast.outro_autoplay_next", "片尾自动连播下一集: %@", String(describing: nextEp.name)), icon: "forward.end.fill")
                     switchToEpisode(nextEp)
                 }
@@ -302,13 +302,16 @@ extension PlayerView {
     }
 
     func playAdjacentEpisode(offset: Int) {
-        guard let idx = session.episodesQueue.firstIndex(where: { $0.id == currentItem.id }) else { return }
+        let baseId = autoHideBox.pendingEpisodeSwitchItemId ?? currentItem.id
+        guard let idx = episodesQueue.firstIndex(where: { $0.id == baseId }) else { return }
         let targetIdx = idx + offset
-        guard session.episodesQueue.indices.contains(targetIdx) else {
+        guard episodesQueue.indices.contains(targetIdx) else {
             appState.showToast(offset > 0 ? L10n.t("player.toast.already_last_episode", "已经是最后一集") : L10n.t("player.toast.already_first_episode", "已经是第一集"), icon: "info.circle")
             return
         }
-        switchToEpisode(session.episodesQueue[targetIdx])
+        let targetEp = episodesQueue[targetIdx]
+        autoHideBox.pendingEpisodeSwitchItemId = targetEp.id
+        switchToEpisode(targetEp)
     }
 
     private func isCurrentPlaybackConsideredFinished() -> Bool {
@@ -321,6 +324,7 @@ extension PlayerView {
 
     func switchToEpisode(_ nextEp: EmbyItem) {
         episodeSwitchTask?.cancel()
+        autoHideBox.pendingEpisodeSwitchItemId = nextEp.id
         let server = resolvedServer
         let preset = appState.preferredVersionPreset
         let audioIdx = selectedAudioIdx
@@ -351,6 +355,7 @@ extension PlayerView {
                 }
             }
             episodeSwitchTask = nil
+            autoHideBox.pendingEpisodeSwitchItemId = nil
             explicitSubtitleOff = false
             selectedSubIdx = nil
             currentItem = nextEp
@@ -363,7 +368,11 @@ extension PlayerView {
                 positionSeconds: nextEp.resumePositionSeconds,
                 playbackSpeed: playbackSpeed
             )
-            startNativeKernelPlayback(startSeconds: nextEp.resumePositionSeconds)
+            if isCastingActive {
+                castCurrentEpisodeIfActive(startSeconds: nextEp.resumePositionSeconds)
+            } else {
+                startNativeKernelPlayback(startSeconds: nextEp.resumePositionSeconds)
+            }
             if prevWasFinished {
                 appState.cleanupAutoArchivedEntryIfFinished(itemId: prevItem.id, mediaSourceId: prevSourceId)
             }
@@ -415,6 +424,7 @@ extension PlayerView {
             } catch {
                 guard !Task.isCancelled else { return }
                 episodeSwitchTask = nil
+                autoHideBox.pendingEpisodeSwitchItemId = nil
                 syncDisplaySleepInhibition()
                 appState.showToast(L10n.f("player.toast.switch_episode_failed", "切换剧集失败: %@", error.localizedDescription), icon: "exclamationmark.triangle.fill", isError: true)
             }
@@ -422,10 +432,12 @@ extension PlayerView {
     }
 
     func captureCurrentFrameScreenshot() {
-        guard let input = DKMetalLayerView.activeInstance?.currentFrameSnapshotInput() else {
+        guard let metalView = DKMetalLayerView.activeInstance,
+              let input = metalView.currentFrameSnapshotInput() else {
             appState.showToast(L10n.t("player.screenshot.not_ready", "当前画面尚未就绪，无法截图"), icon: "camera", isError: true)
             return
         }
+        let colorOverride = metalView.colorOverride
         let rawTitle = topBarTitleString
         let sanitizedTitle = rawTitle
             .replacingOccurrences(of: "/", with: "-")
@@ -439,6 +451,7 @@ extension PlayerView {
                 pixelBuffer: input.pixelBuffer,
                 colorUniforms: input.colorUniforms,
                 edrHeadroom: input.edrHeadroom,
+                colorOverride: colorOverride,
                 maxDimension: 3840
             ) else {
                 await MainActor.run {
@@ -487,6 +500,7 @@ extension PlayerView {
         autoHideBox.lineReloadTask = nil
         autoHideBox.coalescedSeekTask?.cancel()
         autoHideBox.coalescedSeekTask = nil
+        autoHideBox.pendingEpisodeSwitchItemId = nil
         if let mm = mouseMonitor { NSEvent.removeMonitor(mm); mouseMonitor = nil }
         if let km = keyMonitor { NSEvent.removeMonitor(km); keyMonitor = nil }
 
@@ -527,6 +541,9 @@ extension PlayerView {
             companionBox.companion?.onLocalPlayPauseChanged(isPlaying: false, livePos: autoHideBox.liveCurrentTime, playbackSpeed: playbackSpeed)
         }
         companionBox.companion?.onPlayerClose()
+        if isCastingActive { stopCastingWithoutResume() }
+        castController.stopDiscovery()
+        deactivateAudioRouteSession()
         stopNativeKernel()
         if exitingWasFinished {
             appState.cleanupAutoArchivedEntryIfFinished(itemId: exitingItemId, mediaSourceId: exitingSourceId)
@@ -548,12 +565,18 @@ extension PlayerView {
     func applyRemotePlayPause(paused: Bool) {
         guard let handle = playerHandle else { return }
         if paused {
+            let exactPos = dk_player_get_position(handle)
             dk_player_pause(handle)
+            autoHideBox.liveCurrentTime = exactPos
+            autoHideBox.lastObservedPos = exactPos
+            autoHideBox.lastObservedPosUptime = ProcessInfo.processInfo.systemUptime
             isPlaying = false
+            handlePauseAudioRoute(elapsedOverride: exactPos)
             saveCurrentWatchProgress(isFinal: false)
             appState.flushWatchHistory()
         } else {
-            if dk_player_get_state(handle) == DK_STATE_ENDED {
+            let wasEnded = dk_player_get_state(handle) == DK_STATE_ENDED
+            if wasEnded {
                 didHandlePlaybackEnded = false
                 finishedItemPendingCleanup = nil
                 autoHideBox.liveCurrentTime = 0
@@ -563,12 +586,17 @@ extension PlayerView {
                 telemetryBox.updateCurrentTime(0, force: true, syncLegacy: activeDrawer == .mediaInfo)
                 dk_player_seek(handle, 0, true)
             } else {
-                autoHideBox.lastObservedPos = dk_player_get_position(handle)
+                let exactPos = dk_player_get_position(handle)
+                autoHideBox.liveCurrentTime = exactPos
+                autoHideBox.lastObservedPos = exactPos
                 autoHideBox.lastObservedPosUptime = ProcessInfo.processInfo.systemUptime
                 isWaitingForSeekOrBuffer = false
             }
-            dk_player_play(handle)
             isPlaying = true
+            resumePlaybackWithAudioRouteArbitration(
+                expectedGeneration: activePlaybackGeneration,
+                didSeekFromEnded: wasEnded
+            )
         }
         syncDisplaySleepInhibition()
     }
@@ -592,6 +620,7 @@ extension PlayerView {
             dk_player_seek(handle, seconds, accurate)
             activeTurboHandle?.wakeWaitingReads()
         }
+        syncNowPlayingState(isPlaying: isPlaying, elapsedOverride: seconds)
     }
 
     /// Drives the kernel rate only — never fires companionBox.onLocal* (used for remote-applied rate changes via the companion driver).
@@ -602,6 +631,8 @@ extension PlayerView {
         } else if rate.isFinite {
             playbackSpeed = Float(min(max(rate, 0.5), 2.0))
         }
+        telemetryBox.playbackRate = Double(playbackSpeed)
+        syncNowPlayingState(isPlaying: isPlaying)
     }
 
     func configureAndBindCompanionIfNeeded() {
@@ -614,6 +645,7 @@ extension PlayerView {
                 isPlaying = false
                 syncDisplaySleepInhibition()
                 let exactPos = dk_player_get_position(handle)
+                handlePauseAudioRoute(elapsedOverride: exactPos)
                 autoHideBox.liveCurrentTime = exactPos
                 telemetryBox.updateCurrentTime(exactPos, force: true, syncLegacy: activeDrawer == .mediaInfo)
                 return exactPos
@@ -670,12 +702,15 @@ extension PlayerView {
         if isLocal {
             let thumbKey = "local_frame_\(effectiveLocalPath)"
             let shouldCapture = isFinal || ArtworkImageCache.shared.imageFromMemory(for: thumbKey) == nil
-            if shouldCapture, let input = DKMetalLayerView.activeInstance?.currentFrameSnapshotInput() {
+            if shouldCapture, let metalView = DKMetalLayerView.activeInstance,
+               let input = metalView.currentFrameSnapshotInput() {
+                let colorOverride = metalView.colorOverride
                 Task.detached(priority: .utility) {
                     if let cgImg = DKMetalLayerView.renderOffscreenCGImage(
                         pixelBuffer: input.pixelBuffer,
                         colorUniforms: input.colorUniforms,
                         edrHeadroom: input.edrHeadroom,
+                        colorOverride: colorOverride,
                         maxDimension: 480
                     ) {
                         let snapshot = NSImage(cgImage: cgImg, size: NSSize(width: cgImg.width, height: cgImg.height))

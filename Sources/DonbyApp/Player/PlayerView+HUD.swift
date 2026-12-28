@@ -45,6 +45,8 @@ extension PlayerView {
                         companion.makeTopBarControls(activeDrawer: $activeDrawer)
                     }
 
+                    topBarCastButtonView
+
                     PlayerTopDanmakuPill(
                         controller: danmakuController,
                         server: resolvedServer,
@@ -147,10 +149,10 @@ extension PlayerView {
     }
 
     var bottomControlBar: some View {
-        let epIdx = session.episodesQueue.firstIndex(where: { $0.id == currentItem.id })
+        let epIdx = episodesQueue.firstIndex(where: { $0.id == currentItem.id })
         let canPlayPrev = epIdx.map { $0 > 0 } ?? false
-        let canPlayNext = epIdx.map { $0 + 1 < session.episodesQueue.count } ?? false
-        let subtitleTooltip = activeSubtitleStatus(options: cachedSubtitleOptions).hudTooltipText
+        let canPlayNext = epIdx.map { $0 + 1 < episodesQueue.count } ?? false
+        let subtitleStatus = activeSubtitleStatus(options: cachedSubtitleOptions)
         return PlayerBottomControlBarView(
             clockStore: telemetryBox.clock,
             statsStore: telemetryBox.mediaStats,
@@ -159,13 +161,16 @@ extension PlayerView {
             canPlayPreviousEpisode: canPlayPrev,
             canPlayNextEpisode: canPlayNext,
             isPlaying: isPlaying,
+            playbackSpeed: playbackSpeed,
             enableHardwareDecode: appState.enableHardwareDecode,
             activeLineName: resolvedServer.activeLineName,
-            subtitleTooltip: subtitleTooltip,
+            subtitleStatus: subtitleStatus,
             showRemainingTime: $appState.showRemainingTime,
             volume: $volume,
             isMuted: $isMuted,
-            colorPipelineState: $colorPipelineState,
+            colorPipelineState: persistingColorPipelineBinding,
+            superFrameContext: superFrameControlContext,
+            superResolutionContext: superResolutionControlContext,
             showDetailedStatsHUD: $appState.showDetailedStatsHUD,
             accentColor: drawerSelectedAccentTint(),
             onAdjacentEpisode: { playAdjacentEpisode(offset: $0) },
@@ -180,14 +185,10 @@ extension PlayerView {
             onCommitSeek: { seekTo($0) },
             onToggleMute: {
                 isMuted.toggle()
-                if let handle = playerHandle {
-                    dk_player_set_volume(handle, volume, isMuted)
-                }
+                if isCastingActive { handleCastVolumeSync() } else if let handle = playerHandle { dk_player_set_volume(handle, volume, isMuted) }
             },
             onVolumeChanged: { v in
-                if let handle = playerHandle {
-                    dk_player_set_volume(handle, v, v == 0)
-                }
+                if isCastingActive { handleCastVolumeSync(overrideVolume: v) } else if let handle = playerHandle { dk_player_set_volume(handle, v, v == 0) }
             },
             onVolumeDragStateChanged: { dragging in
                 autoHideBox.isDraggingVolume = dragging
@@ -225,15 +226,13 @@ extension PlayerView {
             Text(L10n.t("player.tracks.no_audio", "未检测到可用音轨"))
         } else {
             ForEach(audioOpts) { option in
-                Button {
-                    selectAudioOption(option)
-                } label: {
-                    if activeAudioAVIndex == option.avStreamIndex {
-                        Label(option.label, systemImage: "checkmark")
-                    } else {
-                        Text(option.label)
-                    }
-                }
+                Toggle(
+                    option.label,
+                    isOn: Binding(
+                        get: { activeAudioAVIndex == option.avStreamIndex },
+                        set: { _ in selectAudioOption(option) }
+                    )
+                )
             }
         }
         Divider()
@@ -253,28 +252,23 @@ extension PlayerView {
             }
         }
         Divider()
-        Button {
-            disableSubtitles(showFeedback: true)
-        } label: {
-            if activeSubtitleSelection == .off {
-                Label(L10n.t("subtitle.off", "关闭字幕"), systemImage: "checkmark")
-            } else {
-                Text(L10n.t("subtitle.off", "关闭字幕"))
-            }
-        }
+        Toggle(
+            L10n.t("subtitle.off", "关闭字幕"),
+            isOn: Binding(
+                get: { activeSubtitleSelection == .off },
+                set: { _ in disableSubtitles(showFeedback: true) }
+            )
+        )
         Divider()
         ForEach(subOpts) { option in
-            Button {
-                selectSubtitleOption(option)
-            } label: {
-                let isSel = (activeSubtitleSelection == option.selection)
-                let title = option.badge != nil ? "\(option.label) [\(option.badge!)]" : option.label
-                if isSel {
-                    Label(title, systemImage: "checkmark")
-                } else {
-                    Text(title)
-                }
-            }
+            let title = option.badge != nil ? "\(option.label) [\(option.badge!)]" : option.label
+            Toggle(
+                title,
+                isOn: Binding(
+                    get: { activeSubtitleSelection == option.selection },
+                    set: { _ in selectSubtitleOption(option) }
+                )
+            )
         }
         Divider()
         Section(L10n.t("subtitle.menu.smart_align", "智能对齐")) {
@@ -310,27 +304,34 @@ extension PlayerView {
             }
         }
         Divider()
-        Menu(L10n.t("subtitle.secondary.title", "双语副字幕")) {
-            Button {
-                disableSecondarySubtitle()
-            } label: {
-                if activeSecondarySubtitleSelection == .off {
-                    Label(L10n.t("subtitle.secondary.off", "关闭副字幕"), systemImage: "checkmark")
-                } else {
-                    Text(L10n.t("subtitle.secondary.off", "关闭副字幕"))
-                }
+        let secondaryMenuValue: String = {
+            switch activeSecondarySubtitleSelection {
+            case .off:
+                return L10n.t("color.level.off", "关闭")
+            case .localExternal(let url):
+                return secondaryLocalSubtitleName ?? url.lastPathComponent
+            default:
+                return subOpts.first(where: { $0.selection == activeSecondarySubtitleSelection })?.label
+                    ?? L10n.t("color.level.off", "关闭")
             }
+        }()
+        Menu("\(L10n.t("subtitle.secondary.title", "双语副字幕")) (\(secondaryMenuValue))") {
+            Toggle(
+                L10n.t("subtitle.secondary.off", "关闭副字幕"),
+                isOn: Binding(
+                    get: { activeSecondarySubtitleSelection == .off },
+                    set: { _ in disableSecondarySubtitle() }
+                )
+            )
             Divider()
             ForEach(subOpts) { option in
-                Button {
-                    selectSecondarySubtitleOption(option)
-                } label: {
-                    if activeSecondarySubtitleSelection == option.selection {
-                        Label(option.label, systemImage: "checkmark")
-                    } else {
-                        Text(option.label)
-                    }
-                }
+                Toggle(
+                    option.label,
+                    isOn: Binding(
+                        get: { activeSecondarySubtitleSelection == option.selection },
+                        set: { _ in selectSecondarySubtitleOption(option) }
+                    )
+                )
             }
             Divider()
             Button(L10n.t("subtitle.secondary.load_local_file", "加载本地副字幕文件...")) {
@@ -339,15 +340,13 @@ extension PlayerView {
         }
         Menu(L10n.f("subtitle.menu.transform", "实时简繁转换 (%@)", String(describing: appState.subtitleStyle.transform.shortTitle))) {
             ForEach(SubtitleTextTransform.allCases) { tf in
-                Button {
-                    appState.subtitleStyle.transform = tf
-                } label: {
-                    if appState.subtitleStyle.transform == tf {
-                        Label(tf.title, systemImage: "checkmark")
-                    } else {
-                        Text(tf.title)
-                    }
-                }
+                Toggle(
+                    tf.title,
+                    isOn: Binding(
+                        get: { appState.subtitleStyle.transform == tf },
+                        set: { _ in appState.subtitleStyle.transform = tf }
+                    )
+                )
             }
         }
         Divider()
@@ -366,25 +365,25 @@ extension PlayerView {
 
     @ViewBuilder
     private var speedMenuContent: some View {
-        Text(L10n.t("player.menu.speed.title", "选择播放倍速"))
+        Text("\(L10n.t("player.menu.speed.title", "选择播放倍速")) · \(PlayerPlaybackSpeedFormatter.shortLabel(for: playbackSpeed))")
         Divider()
         if !canChangeSpeedInRoom {
             Text(L10n.t("player.menu.speed.room_locked", "房间由房主控制播放速度"))
         }
         ForEach([0.5, 0.75, 1.0, 1.25, 1.5, 2.0], id: \.self) { spd in
-            Button {
-                guard canChangeSpeedInRoom else { return }
-                applyRemoteRate(spd)
-                companionBox.companion?.onLocalRateChanged(rate: Double(playbackSpeed), isPlaying: isPlaying, livePos: autoHideBox.liveCurrentTime)
-            } label: {
-                let isSel = abs(playbackSpeed - Float(spd)) < 0.05
-                let title = L10n.f("player.menu.speed.item", "%.2gx 倍速", spd)
-                if isSel {
-                    Label(title, systemImage: "checkmark")
-                } else {
-                    Text(title)
-                }
-            }
+            Toggle(
+                PlayerPlaybackSpeedFormatter.menuItemLabel(for: spd),
+                isOn: Binding(
+                    get: { abs(playbackSpeed - Float(spd)) < 0.05 },
+                    set: { _ in
+                        guard canChangeSpeedInRoom else { return }
+                        applyRemoteRate(spd)
+                        companionBox.companion?.onLocalRateChanged(rate: Double(playbackSpeed), isPlaying: isPlaying, livePos: autoHideBox.liveCurrentTime)
+                        appState.showToast("\(L10n.t("player.hud.speed", "播放速度")) \(PlayerPlaybackSpeedFormatter.shortLabel(for: playbackSpeed))", icon: "speedometer")
+                    }
+                )
+            )
+            .disabled(!canChangeSpeedInRoom)
         }
     }
 
@@ -415,9 +414,15 @@ extension PlayerView {
             }
             Menu(L10n.f("player.menu.skip.mode", "本季跳过模式：%@", String(describing: skipPref.mode.title))) {
                 ForEach(SeasonSkipMode.allCases) { m in
-                    Button(m.title) {
-                        appState.updateSeasonSkipPreference(serverId: srvId, item: currentItem) { $0.mode = m }
-                    }
+                    Toggle(
+                        m.title,
+                        isOn: Binding(
+                            get: { skipPref.mode == m },
+                            set: { _ in
+                                appState.updateSeasonSkipPreference(serverId: srvId, item: currentItem) { $0.mode = m }
+                            }
+                        )
+                    )
                 }
             }
         }
@@ -446,15 +451,10 @@ extension PlayerView {
             Button(L10n.t("player.menu.view_logs", "查看运行日志 (L)")) {
                 showLogSheet = true
             }
-            Button {
-                appState.showDetailedStatsHUD.toggle()
-            } label: {
-                if appState.showDetailedStatsHUD {
-                    Label(L10n.t("player.statsHud.toggle", "详细统计信息 HUD (I)"), systemImage: "checkmark")
-                } else {
-                    Text(L10n.t("player.statsHud.toggle", "详细统计信息 HUD (I)"))
-                }
-            }
+            Toggle(
+                L10n.t("player.statsHud.toggle", "详细统计信息 HUD (I)"),
+                isOn: $appState.showDetailedStatsHUD
+            )
         }
         Divider()
         Button(L10n.t("player.menu.toggle_fullscreen", "切换全屏 (F)")) {
@@ -530,6 +530,8 @@ private struct PlayerTopSpeedView: View {
 private struct PlayerSpecBadgeHostView: View {
     @ObservedObject var statsStore: PlayerMediaStatsStore
     let currentItem: EmbyItem
+    let playbackSpeed: Float
+    let accentColor: Color
 
     var body: some View {
         let stats = statsStore.kernelStats
@@ -542,20 +544,23 @@ private struct PlayerSpecBadgeHostView: View {
             if let br = PlayerMediaSpecFormatter.bitrateString(stats: stats, currentItem: currentItem) {
                 badge(br)
             }
+            if abs(playbackSpeed - 1.0) > 0.01 {
+                badge(PlayerPlaybackSpeedFormatter.shortLabel(for: playbackSpeed), accent: accentColor)
+            }
         }
     }
 
-    private func badge(_ text: String) -> some View {
+    private func badge(_ text: String, accent: Color? = nil) -> some View {
         Text(text)
             .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-            .foregroundStyle(.white.opacity(0.94))
+            .foregroundStyle(accent ?? .white.opacity(0.94))
             .padding(.horizontal, 6)
             .padding(.vertical, 2.5)
-            .background(Color(red: 0.05, green: 0.055, blue: 0.07).opacity(0.68))
+            .background(accent?.opacity(0.18) ?? Color(red: 0.05, green: 0.055, blue: 0.07).opacity(0.68))
             .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.16), lineWidth: 0.6)
+                    .strokeBorder(accent?.opacity(0.75) ?? Color.white.opacity(0.16), lineWidth: accent != nil ? 0.8 : 0.6)
             )
     }
 }
@@ -606,12 +611,7 @@ private struct PlayerTimelineClockSectionView: View {
     }
 }
 
-private struct PlayerBottomControlBarView<
-    AudioMenu: View,
-    SubtitleMenu: View,
-    SpeedMenu: View,
-    MoreMenu: View
->: View {
+private struct PlayerBottomControlBarView<AudioMenu: View, SubtitleMenu: View, SpeedMenu: View, MoreMenu: View>: View {
     let clockStore: PlayerTimelineClockStore
     let statsStore: PlayerMediaStatsStore
     let previewEngine: PlayerTimelinePreviewEngine
@@ -619,13 +619,16 @@ private struct PlayerBottomControlBarView<
     let canPlayPreviousEpisode: Bool
     let canPlayNextEpisode: Bool
     let isPlaying: Bool
+    let playbackSpeed: Float
     let enableHardwareDecode: Bool
     let activeLineName: String
-    let subtitleTooltip: String
+    let subtitleStatus: ActiveSubtitleStatus
     @Binding var showRemainingTime: Bool
     @Binding var volume: Float
     @Binding var isMuted: Bool
     @Binding var colorPipelineState: PlayerColorPipelineState
+    let superFrameContext: PlayerSuperFrameControlContext
+    let superResolutionContext: PlayerSuperResolutionControlContext
     @Binding var showDetailedStatsHUD: Bool
     let accentColor: Color
     let onAdjacentEpisode: (Int) -> Void
@@ -647,7 +650,7 @@ private struct PlayerBottomControlBarView<
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            PlayerSpecBadgeHostView(statsStore: statsStore, currentItem: currentItem)
+            PlayerSpecBadgeHostView(statsStore: statsStore, currentItem: currentItem, playbackSpeed: playbackSpeed, accentColor: accentColor)
                 .padding(.leading, 14)
                 .padding(.bottom, 8)
 
@@ -733,14 +736,14 @@ private struct PlayerBottomControlBarView<
 
                     PlayerCircleMenu(tooltip: L10n.t("player.tracks.audio", "音频轨道")) {
                         Image(systemName: "waveform")
-                            .font(.system(size: 11.5, weight: .semibold))
+                            .font(.system(size: 12.5, weight: .semibold))
                     } menuItems: {
                         audioMenu()
                     }
 
-                    PlayerCircleMenu(tooltip: subtitleTooltip) {
-                        Image(systemName: "text.justify")
-                            .font(.system(size: 11, weight: .semibold))
+                    PlayerCircleMenu(tooltip: subtitleStatus.hudTooltipText, isDimmed: !subtitleStatus.isActive) {
+                        Image(systemName: subtitleStatus.isActive ? "captions.bubble.fill" : "captions.bubble")
+                            .font(.system(size: 12.5, weight: .semibold))
                     } menuItems: {
                         subtitleMenu()
                     }
@@ -752,23 +755,21 @@ private struct PlayerBottomControlBarView<
                         activeLineName: activeLineName,
                         accentColor: accentColor,
                         colorPipelineState: $colorPipelineState,
-                        superFrameCapable: PerfBudgetGate.allowsSuperFrame() && DKSuperFrameCapability.isDefaultDeviceSupported(),
+                        superFrameContext: superFrameContext,
+                        superResolutionContext: superResolutionContext,
                         onToggleHardwareDecode: onToggleHardwareDecode,
                         onSwitchLine: onSwitchLine,
                         onOpenMediaInfo: onOpenMediaInfo,
                         showDetailedStatsHUD: $showDetailedStatsHUD
                     )
 
-                    PlayerCircleMenu(tooltip: L10n.t("player.hud.speed", "播放速度")) {
-                        Image(systemName: "speedometer")
-                            .font(.system(size: 11.5, weight: .semibold))
-                    } menuItems: {
+                    PlayerSpeedCircleMenu(playbackSpeed: playbackSpeed, accentColor: accentColor) {
                         speedMenu()
                     }
 
                     PlayerCircleMenu(tooltip: L10n.t("player.hud.more", "更多选项")) {
                         Image(systemName: "ellipsis")
-                            .font(.system(size: 11.5, weight: .bold))
+                            .font(.system(size: 12.5, weight: .bold))
                     } menuItems: {
                         moreMenu()
                     }

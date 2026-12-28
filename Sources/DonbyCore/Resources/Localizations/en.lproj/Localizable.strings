@@ -78,9 +78,13 @@
 "color.level.low" = "Low";
 "color.level.medium" = "Medium";
 "color.level.off" = "Off";
+"color.look.anime" = "Anime Pop";
+"color.look.bright" = "Bright & Clear";
 "color.look.bwFilm" = "B&W Film";
+"color.look.cinemaWarm" = "Cinema Vivid";
 "color.look.highContrastBW" = "High-Contrast B&W";
 "color.look.original" = "Original";
+"color.look.vivid" = "Vivid";
 "color.mode.auto" = "Auto";
 "color.summary.boost" = "Boost (%@)";
 "color.texture.filmGrain" = "Film Grain";
@@ -847,7 +851,7 @@
 "player.menu.skip.section" = "Intro, Credits & Per-Season Memory";
 "player.menu.skip.set_intro_end" = "Set Current Position as Season Intro End";
 "player.menu.skip.set_outro_start" = "Set Current Position as Season Credits Start";
-"player.menu.speed.item" = "%.2gx";
+"player.menu.speed.item" = "%.3gx";
 "player.menu.speed.title" = "Playback Speed";
 "player.menu.toggle_fullscreen" = "Toggle Full Screen (F)";
 "player.menu.view_logs" = "View Logs (L)";
@@ -1031,7 +1035,6 @@
 "server.toggle.013" = "Show Server Icon";
 "server.toggle.014" = "Show Watch Time";
 "server.toggle.015" = "Show Search Field";
-"server.toggle.016" = "Card Glow Effect";
 "server.type.feiniu.full" = "fnOS Video (fnOS)";
 "server.type.feiniu.short" = "fnOS Video";
 "server.type.uhdNative" = "UHDNow Native API";
@@ -1077,7 +1080,6 @@
 "settings.label.014" = "Default Folder";
 "settings.label.015" = "Folder opened by default in Files";
 "settings.label.017" = "Appearance";
-"settings.label.018" = "Accent Color";
 "settings.label.019" = "Interface & Display";
 "settings.label.026" = "Hardware-accelerated HEVC / H.264 decoding via VideoToolbox";
 "settings.label.027" = "Preferred Default Version";
@@ -1152,9 +1154,9 @@
 "settings.toast.072" = "Temporary cache cleared";
 "settings.toast.084" = "Image and metadata cache cleared";
 "settings.toggle.020" = "Collapse Sidebar by Default";
-"settings.toggle.021" = "Translucent Materials";
 "settings.toggle.022" = "Show Ratings on Cards";
 "settings.toggle.023" = "Show Media Spec Stats";
+"settings.toggle.shelfScrollButtons" = "Shelf Left/Right Scroll Buttons";
 "settings.toggle.025" = "Use Hardware Decoding";
 "settings.toggle.031" = "Show Remaining Time in Player";
 "settings.toggle.037" = "Skip Intro and Credits Automatically";
@@ -1294,18 +1296,11 @@
 "tab.search" = "Search";
 "tab.servers" = "Servers";
 "tab.settings" = "Settings";
-"theme.accent.appleMusicRed" = "Music Red";
-"theme.accent.blue" = "Classic Blue";
-"theme.accent.cyan" = "Aurora Cyan";
-"theme.accent.green" = "Emerald";
-"theme.accent.indigo" = "Deep Indigo";
-"theme.accent.monochrome" = "Monochrome";
-"theme.accent.orange" = "Vibrant Orange";
-"theme.accent.pink" = "Sakura Pink";
-"theme.accent.purple" = "Neon Purple";
 "theme.appearance.auto" = "Auto";
 "theme.appearance.dark" = "Dark";
-"theme.appearance.light" = "Light (Default)";
+"theme.appearance.darkFrosted" = "Dark Frosted";
+"theme.appearance.light" = "Light";
+"theme.appearance.lightFrosted" = "Light Frosted";
 "time.ago.days" = "%@d ago";
 "time.ago.hours" = "%@h ago";
 "time.ago.justWatched" = "Just Watched";
@@ -1791,9 +1786,8 @@
 "player.sdrToHdr.vivid" = "Vivid";
 "player.superFrame.title" = "Super Frame";
 "player.superFrame.off" = "Off";
-"player.superFrame.low" = "Smooth";
-"player.superFrame.medium" = "Standard";
-"player.superFrame.high" = "Ultra";
+"player.superFrame.fps60" = "60 fps";
+"player.superFrame.fps120" = "120 fps";
 "player.superFrame.unavailable" = "Unavailable on current GPU or thermal state";
 "player.enhancement.section" = "Picture Enhancement";
 
@@ -1808,3 +1802,45 @@
 "player.statsHud.status.active" = "ACTIVE";
 "player.statsHud.status.bypassed" = "BYPASSED";
 "player.statsHud.status.off" = "OFF";
+
+/* AI Super Frame (RIFE) */
+"player.superFrame.engine.opticalFlow" = "Optical Flow Super Frame";
+"player.superFrame.engine.aiRIFE" = "AI Super Frame (RIFE)";
+"player.superFrame.engine.aiNeedDownload" = "AI Super Frame (Model download required...)";
+"player.superFrame.engine.aiUnsupported" = "AI Super Frame (Unsupported)";
+"player.superFrame.targetFPS" = "Target Frame Rate";
+"player.superFrame.status.downloading" = "Downloading AI model (%d%% · using Optical Flow)";
+"player.superFrame.status.verifying" = "Verifying AI model (using Optical Flow)";
+"player.superFrame.status.downloadFailed" = "AI model download failed (using Optical Flow)";
+"player.superFrame.status.aiUnsupportedAutoOptical" = "AI unsupported on this device, using Optical Flow";
+"player.superFrame.action.cancelDownload" = "Cancel Model Download";
+"player.superFrame.summary.ai" = "AI Super Frame · %@";
+"player.superFrame.summary.optical" = "Optical Flow · %@";
+"player.superFrame.summary.opticalFallback" = "Optical Flow · %@";
+"player.statsHud.superFrameEngine" = "Interpolation Engine";
+"player.statsHud.rifeInferenceMs" = "RIFE Inference Time";
+"player.statsHud.rifeFallback" = "AI Fallback Reason";
+
+/* Super Resolution (MetalFX / Anime4K) */
+"player.superResolution.title" = "Super Resolution";
+"player.superResolution.off" = "Off";
+"player.superResolution.engine.metalFX" = "Apple MetalFX";
+"player.superResolution.engine.metalFXUnsupported" = "Apple MetalFX (Unsupported)";
+"player.superResolution.engine.anime4K" = "Anime4K";
+"player.superResolution.engine.anime4KUnsupported" = "Anime4K (Unsupported)";
+"player.superResolution.anime4K.presetSection" = "Anime4K Mode";
+"player.superResolution.anime4K.modeA" = "Mode A (Sharp Restore)";
+"player.superResolution.anime4K.modeB" = "Mode B (Soft Balanced)";
+"player.superResolution.anime4K.modeC" = "Mode C (Denoise Upscale)";
+"player.superResolution.anime4K.modeA.short" = "Mode A";
+"player.superResolution.anime4K.modeB.short" = "Mode B";
+"player.superResolution.anime4K.modeC.short" = "Mode C";
+"player.superResolution.status.metalFXUnsupported" = "MetalFX unsupported on this device; Anime4K available";
+"player.superResolution.unavailable" = "Super Resolution unavailable on current GPU or power state";
+"player.superResolution.summary.metalFX" = "MetalFX";
+"player.superResolution.summary.anime4K" = "Anime4K · %@";
+"player.statsHud.section.superResolution" = "Super Resolution (SR)";
+"player.statsHud.srEngine" = "Upscaler";
+"player.statsHud.srOutput" = "Output Res";
+"player.statsHud.srGpuMs" = "SR GPU Time";
+"player.statsHud.srMemory" = "SR Texture Mem";

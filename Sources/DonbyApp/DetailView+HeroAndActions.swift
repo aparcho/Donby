@@ -4,42 +4,86 @@ import DonbyNetwork
 
 extension DetailView {
     func heroHeaderSection(heroHeight: CGFloat) -> some View {
-        let canvasCol = appState.isLightMode ? DonbyGlassPalette.canvasLight : DonbyGlassPalette.canvasBlack
+        let style = appState.surfaceStyle
+        let canvasCol = DonbyGlassPalette.solidCanvas(for: style)
         return ZStack(alignment: .bottomLeading) {
             // 1. Crisp top-aligned Backdrop Fanart (fixed heroHeight, zero dynamic zoom/rescaling on scroll)
-            MediaArtworkView(
-                server: effectiveDetailServer,
-                item: item,
-                kind: .backdrop,
-                maxWidth: 3840,
-                alignment: .top
-            )
-            .frame(maxWidth: .infinity)
-            .frame(height: heroHeight)
-            .clipped()
+            Group {
+                if style.isFrosted {
+                    MediaArtworkView(
+                        server: effectiveDetailServer,
+                        item: item,
+                        kind: .backdrop,
+                        maxWidth: 3840,
+                        alignment: .top
+                    )
+                    .frame(maxWidth: .infinity)
+                    .frame(height: heroHeight)
+                    .clipped()
+                    .mask(
+                        LinearGradient(
+                            stops: [
+                                .init(color: .black, location: 0.0),
+                                .init(color: .black, location: 0.48),
+                                .init(color: .black.opacity(0.68), location: 0.66),
+                                .init(color: .black.opacity(0.22), location: 0.84),
+                                .init(color: .clear, location: 1.0)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                } else {
+                    MediaArtworkView(
+                        server: effectiveDetailServer,
+                        item: item,
+                        kind: .backdrop,
+                        maxWidth: 3840,
+                        alignment: .top
+                    )
+                    .frame(maxWidth: .infinity)
+                    .frame(height: heroHeight)
+                    .clipped()
+                }
+            }
 
             // 2. Silky Ambient Gradient Dissolve into Canvas (upper 46-50% completely clear & vivid)
-            LinearGradient(
-                stops: appState.isLightMode ? [
-                    .init(color: .clear, location: 0.0),
-                    .init(color: .clear, location: 0.50),
-                    .init(color: canvasCol.opacity(0.30), location: 0.66),
-                    .init(color: canvasCol.opacity(0.82), location: 0.80),
-                    .init(color: canvasCol.opacity(0.97), location: 0.92),
-                    .init(color: canvasCol, location: 1.0)
-                ] : [
-                    .init(color: .clear, location: 0.0),
-                    .init(color: .clear, location: 0.46),
-                    .init(color: canvasCol.opacity(0.26), location: 0.62),
-                    .init(color: canvasCol.opacity(0.76), location: 0.76),
-                    .init(color: canvasCol.opacity(0.96), location: 0.90),
-                    .init(color: canvasCol, location: 1.0)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .frame(height: heroHeight)
-            .allowsHitTesting(false)
+            if !style.isFrosted {
+                LinearGradient(
+                    stops: appState.isLightMode ? [
+                        .init(color: .clear, location: 0.0),
+                        .init(color: .clear, location: 0.50),
+                        .init(color: canvasCol.opacity(0.30), location: 0.66),
+                        .init(color: canvasCol.opacity(0.82), location: 0.80),
+                        .init(color: canvasCol.opacity(0.97), location: 0.92),
+                        .init(color: canvasCol, location: 1.0)
+                    ] : [
+                        .init(color: .clear, location: 0.0),
+                        .init(color: .clear, location: 0.46),
+                        .init(color: canvasCol.opacity(0.26), location: 0.62),
+                        .init(color: canvasCol.opacity(0.76), location: 0.76),
+                        .init(color: canvasCol.opacity(0.96), location: 0.90),
+                        .init(color: canvasCol, location: 1.0)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: heroHeight)
+                .allowsHitTesting(false)
+            } else {
+                LinearGradient(
+                    stops: [
+                        .init(color: .clear, location: 0.0),
+                        .init(color: .clear, location: 0.48),
+                        .init(color: (style.isLight ? Color.white : Color.black).opacity(0.22), location: 0.76),
+                        .init(color: .clear, location: 1.0)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: heroHeight)
+                .allowsHitTesting(false)
+            }
 
             // 3. Hero Metadata Content
             VStack(alignment: .leading, spacing: 0) {
@@ -58,7 +102,7 @@ extension DetailView {
                     .frame(minHeight: 58, alignment: .bottomLeading)
 
                     HStack(alignment: .top, spacing: 28) {
-                        // Left Column: Action Buttons (Stacked: Circle Buttons above Wide Play Capsule)
+                        // Left Column: Action Buttons (Stacked: Circle Buttons above Play Capsule + Centered 4x2 Ratings)
                         VStack(alignment: .leading, spacing: 12) {
                             // Circular action buttons row
                             HStack(alignment: .center, spacing: 11) {
@@ -208,50 +252,63 @@ extension DetailView {
                                 detailDownloadButton
                             }
 
-                            // Main Wide Frosted Capsule Play Button
-                            LiquidGlassCapsuleButton(
-                                title: mainPlayButtonTitle,
-                                systemImage: "play.fill",
-                                tint: nil,
-                                progressFraction: (item.isSeries ? (heroTargetEpisode?.progressFraction ?? item.progressFraction) : item.progressFraction),
-                                horizontalPadding: 24,
-                                verticalPadding: 11,
-                                fontSize: 13.5
-                            ) {
-                                let playTarget = heroResolvedPlayTarget
-                                if playTarget.isEpisode {
-                                    appState.rememberDetailFocusedEpisode(
-                                        seriesKey: detailSeriesKey,
-                                        seasonNumber: playTarget.parentIndexNumber ?? selectedSeasonIndex,
-                                        episodeId: playTarget.id
-                                    )
+                            // Main Play Capsule + Centered 4x2 Ratings locked to the exact 8-circle bar width (381pt)
+                            // Note: Must use fixed `.frame(width: 381)` (not `maxWidth:`) so the outer HStack's
+                            // equal-split proposal never shrinks the ratings column below 223pt and forces 3 rows.
+                            HStack(alignment: .center, spacing: 16) {
+                                LiquidGlassCapsuleButton(
+                                    title: mainPlayButtonTitle,
+                                    systemImage: "play.fill",
+                                    tint: nil,
+                                    progressFraction: (item.isSeries ? (heroTargetEpisode?.progressFraction ?? item.progressFraction) : item.progressFraction),
+                                    horizontalPadding: 22,
+                                    verticalPadding: 11,
+                                    fontSize: 13.5,
+                                    minWidth: 142
+                                ) {
+                                    let playTarget = heroResolvedPlayTarget
+                                    if playTarget.isEpisode {
+                                        appState.rememberDetailFocusedEpisode(
+                                            seriesKey: detailSeriesKey,
+                                            seasonNumber: playTarget.parentIndexNumber ?? selectedSeasonIndex,
+                                            episodeId: playTarget.id
+                                        )
+                                    }
+                                    let targetServer = effectiveDetailServer
+                                    Task {
+                                        await appState.startPlayback(
+                                            item: playTarget,
+                                            episodesQueue: episodes,
+                                            preferredSourceId: playTarget.id == item.id ? selectedSourceId : nil,
+                                            audioStreamIndex: selectedAudioIndex,
+                                            subtitleStreamIndex: didUserSelectSubtitle ? selectedSubtitleIndex : nil,
+                                            subtitleExplicitlyOff: didUserDisableSubtitle,
+                                            serverOverride: targetServer
+                                        )
+                                    }
                                 }
-                                let targetServer = effectiveDetailServer
-                                Task {
-                                    await appState.startPlayback(
-                                        item: playTarget,
-                                        episodesQueue: episodes,
-                                        preferredSourceId: playTarget.id == item.id ? selectedSourceId : nil,
-                                        audioStreamIndex: selectedAudioIndex,
-                                        subtitleStreamIndex: didUserSelectSubtitle ? selectedSubtitleIndex : nil,
-                                        subtitleExplicitlyOff: didUserDisableSubtitle,
-                                        serverOverride: targetServer
-                                    )
-                                }
+                                .fixedSize()
+
+                                HeroRatingBadgesRow(
+                                    item: item,
+                                    ratings: effectiveDetailRatings,
+                                    isLightSurface: appState.isLightMode,
+                                    fontSize: 11.2,
+                                    iconHeight: 13,
+                                    horizontalSpacing: 10.5,
+                                    minHorizontalSpacing: 4.5,
+                                    verticalSpacing: 5,
+                                    itemSpacing: 3.5,
+                                    maxColumnsPerRow: 4,
+                                    rowAlignment: .center
+                                )
                             }
+                            .frame(width: 381, alignment: .leading)
                         }
+                        .frame(width: 381, alignment: .leading)
 
-                        // Right Column: Multi-Platform Ratings, Genres, Specs & Synopsis
+                        // Right Column: Genres, Specs & Synopsis
                         VStack(alignment: .leading, spacing: 7) {
-                            HeroRatingBadgesRow(
-                                item: item,
-                                ratings: effectiveDetailRatings,
-                                isLightSurface: appState.isLightMode,
-                                fontSize: 13.5,
-                                iconHeight: 17
-                            )
-                            .frame(minHeight: 24, alignment: .leading)
-
                             if (item.genres?.isEmpty == false) || heroDownloadedBadgeText != nil {
                                 HStack(spacing: 8) {
                                     if let genres = item.genres, !genres.isEmpty {
@@ -322,15 +379,65 @@ extension DetailView {
         return item
     }
 
+    var heroDownloadTargetEpisode: EmbyItem? {
+        guard item.isSeries, !episodes.isEmpty else { return nil }
+        let serverId = effectiveDetailServer?.id
+        return DonbyOfflineLibraryStorage.selectNextSeriesEpisode(
+            from: episodes,
+            preferredFocusId: heroTargetEpisode?.id,
+            isDownloadedOrActive: { ep in
+                DonbyDownloadManager.shared.isItemDownloadedOrActive(itemId: ep.id, serverId: serverId)
+            }
+        )
+    }
+
     @ViewBuilder
     private var detailDownloadButton: some View {
-        let matchingEntry = DonbyDownloadManager.shared.entries.first {
-            $0.itemId == item.id && (selectedSourceId.isEmpty || $0.mediaSourceId == selectedSourceId)
-        }
-        let cachedSummary = (matchingEntry == nil) ? cachedProgressSnapshot(
-            forItemId: item.id,
-            serverId: effectiveDetailServer?.id,
-            mediaSourceId: selectedSourceId.isEmpty ? nil : selectedSourceId
+        let _ = observedDownloadIndex.revision
+        let serverId = effectiveDetailServer?.id
+        let nextSeriesEpisode = heroDownloadTargetEpisode
+        let singleSeasonAllHandled = item.isSeries && !episodes.isEmpty && nextSeriesEpisode == nil && seasons.count <= 1
+        let activeSeriesEntry: DownloadEntry? = singleSeasonAllHandled ? DonbyDownloadManager.shared.entries.first { entry in
+            (serverId == nil || entry.serverId == serverId)
+                && (entry.status == .downloading || entry.status == .queued)
+                && episodes.contains(where: { $0.id == entry.itemId })
+        } : nil
+        let targetDownloadItem: EmbyItem = {
+            if let ep = nextSeriesEpisode {
+                let withName = (ep.seriesName == nil || ep.seriesName!.isEmpty) ? ep.withSeriesName(item.name) : ep
+                return withName.withOriginalTitleFallback(item.originalTitle)
+            }
+            return item
+        }()
+        let matchingEntry: DownloadEntry? = {
+            if item.isSeries {
+                if let ep = nextSeriesEpisode {
+                    return DonbyDownloadManager.shared.entries.first {
+                        $0.itemId == ep.id && (serverId == nil || $0.serverId == serverId)
+                    }
+                }
+                if singleSeasonAllHandled {
+                    if let active = activeSeriesEntry { return active }
+                    return DonbyDownloadManager.shared.entries.first { entry in
+                        (serverId == nil || entry.serverId == serverId)
+                            && entry.status == .completed
+                            && !DonbyDownloadManager.shared.isBackingFileMissing(for: entry)
+                            && episodes.contains(where: { $0.id == entry.itemId })
+                    }
+                }
+                return nil
+            }
+            return DonbyDownloadManager.shared.entries.first { entry in
+                entry.itemId == item.id
+                    && (serverId == nil || entry.serverId == serverId)
+                    && (selectedSourceId.isEmpty || entry.mediaSourceId == selectedSourceId)
+                    && !(entry.status == .completed && DonbyDownloadManager.shared.isBackingFileMissing(for: entry))
+            }
+        }()
+        let cachedSummary = (matchingEntry == nil && (!item.isSeries || nextSeriesEpisode != nil)) ? cachedProgressSnapshot(
+            forItemId: targetDownloadItem.id,
+            serverId: serverId,
+            mediaSourceId: targetDownloadItem.id == item.id && !selectedSourceId.isEmpty ? selectedSourceId : nil
         ) : nil
         let serverAllows = effectiveDetailServer.map { appState.canDownload(from: $0) } ?? true
         let defaultInk = Color(red: 0.12, green: 0.12, blue: 0.14)
@@ -367,6 +474,9 @@ extension DetailView {
                 if let cached = cachedSummary {
                     return String(format: L10n.t("detail.hero.text.017", "已播放缓存 %.0f%%（点击从断点继续下载至 ~/Movies/Donby）"), cached.progressFraction * 100)
                 }
+                if let ep = nextSeriesEpisode, let code = ep.episodeCodeString {
+                    return "\(L10n.t("detail.episodes.label.012", "下载此集")) · \(code)"
+                }
                 return item.isSeries ? L10n.t("detail.hero.text.019", "下载首集或未看剧集至 ~/Movies/Donby") : L10n.t("detail.hero.text.018", "下载至 ~/Movies/Donby")
             }
         }()
@@ -375,7 +485,7 @@ extension DetailView {
             size: 38,
             tooltip: tip,
             action: {
-                if matchingEntry?.status == .completed {
+                if matchingEntry?.status == .completed || (singleSeasonAllHandled && activeSeriesEntry != nil) {
                     appState.selectSidebarModule(.downloads)
                     return
                 }
@@ -383,12 +493,14 @@ extension DetailView {
                     appState.showToast(L10n.t("detail.hero.toast.020", "当前为离线模式"), icon: "internaldrive.fill")
                     return
                 }
+                let downloadTarget = targetDownloadItem
+                let preferredSrc = (downloadTarget.id == item.id && !selectedSourceId.isEmpty) ? selectedSourceId : nil
                 Task {
                     await appState.enqueueDownload(
                         server: server,
-                        item: item,
+                        item: downloadTarget,
                         seriesItemHint: item.isSeries ? item : nil,
-                        preferredSourceId: selectedSourceId.isEmpty ? nil : selectedSourceId
+                        preferredSourceId: preferredSrc
                     )
                 }
             }

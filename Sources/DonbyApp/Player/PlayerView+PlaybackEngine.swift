@@ -42,6 +42,7 @@ private func dkTurboCloseCB(_ opaque: UnsafeMutableRawPointer?) {
 
 extension PlayerView {
     func handleProgressTimerTick() {
+        if isCastingActive { handleCastProgressTimerTick(); return }
         let hudVisible = showControls || activeDrawer != nil
         let needsLegacyMediaInfo = (activeDrawer == .mediaInfo)
         let needsLegacySpeed = isWaitingForSeekOrBuffer || needsLegacyMediaInfo
@@ -73,7 +74,7 @@ extension PlayerView {
                             isWaitingForSeekOrBuffer = false
                         }
                     }
-                } else if (nowUptime - autoHideBox.lastObservedPosUptime) >= 0.48 {
+                } else if !autoHideBox.audioRouteCoordinator.isArbitratingResume && (nowUptime - autoHideBox.lastObservedPosUptime) >= 0.48 {
                     if !isWaitingForSeekOrBuffer {
                         telemetryBox.syncLegacySnapshot()
                         withAnimation(.easeIn(duration: 0.14)) {
@@ -91,30 +92,29 @@ extension PlayerView {
             } else if currentItem.durationSeconds > 0 {
                 telemetryBox.updateDuration(currentItem.durationSeconds, syncLegacy: needsLegacyMediaInfo)
             }
+            syncNowPlayingDurationIfNeeded(effectiveDuration: effectiveDuration, livePos: livePos)
             let newBuffered = dk_player_get_buffered_duration(handle)
             let displayBuffered = resolveEffectiveBufferedAheadSeconds(demuxBuffered: newBuffered, currentTime: livePos, duration: effectiveDuration)
             autoHideBox.liveBufferedAheadSeconds = displayBuffered
             if hudVisible {
                 telemetryBox.updateBufferedAhead(displayBuffered, syncLegacy: needsLegacyMediaInfo)
             }
-            let needsColorSanitize = hasRenderedFirstFrame && !PlayerColorPipelineState.isDynamicRangeTargetAvailable(
-                colorPipelineState.dynamicRange,
-                isDolbyVision: telemetryBox.kernelStats.is_dolby_vision,
-                isHDR: telemetryBox.kernelStats.is_hdr
-            )
+            let needsSuperFrameSanitize = (!superFrameCapable && colorPipelineState.superFrameEngine != .off) || (!aiSuperFrameCapable && colorPipelineState.superFrameEngine == .aiRIFE)
+            let needsSRSanitize = (!metalFXCapable && colorPipelineState.superResolutionEngine == .metalFX) || (!anime4KCapable && colorPipelineState.superResolutionEngine == .anime4K)
+            let needsColorSanitize = hasRenderedFirstFrame && (needsSuperFrameSanitize || needsSRSanitize || !PlayerColorPipelineState.isDynamicRangeTargetAvailable(
+                colorPipelineState.dynamicRange, isDolbyVision: telemetryBox.kernelStats.is_dolby_vision, isHDR: telemetryBox.kernelStats.is_hdr
+            ))
             if showControls || needsLegacyMediaInfo || isWaitingForSeekOrBuffer || telemetryBox.kernelStats.width == 0 || needsColorSanitize {
                 var freshStats = DKRuntimeStats()
                 dk_player_get_stats(handle, &freshStats)
                 telemetryBox.updateKernelStats(freshStats, forceUpdate: needsLegacyMediaInfo, syncLegacy: needsLegacyMediaInfo)
                 if hasRenderedFirstFrame && freshStats.width > 0 {
                     let sanitized = colorPipelineState.sanitized(
-                        isDolbyVision: freshStats.is_dolby_vision,
-                        isHDR: freshStats.is_hdr,
-                        hasVideoTrack: true
+                        isDolbyVision: freshStats.is_dolby_vision, isHDR: freshStats.is_hdr, hasVideoTrack: true,
+                        superFrameCapable: superFrameCapable, aiSuperFrameCapable: aiSuperFrameCapable,
+                        metalFXCapable: metalFXCapable, anime4KCapable: anime4KCapable
                     )
-                    if sanitized != colorPipelineState {
-                        colorPipelineState = sanitized
-                    }
+                    if sanitized != colorPipelineState { colorPipelineState = sanitized }
                 }
                 let syncSpeedToLegacy = isWaitingForSeekOrBuffer || needsLegacyMediaInfo
                 if currentResource.isLocalOrOfflineMedia {
@@ -140,6 +140,10 @@ extension PlayerView {
             if pState == DK_STATE_ENDED && !didHandlePlaybackEnded {
                 didHandlePlaybackEnded = true
                 isPlaying = false
+                autoHideBox.audioRouteCoordinator.didStopOrEnd(
+                    clearNowPlaying: false,
+                    metadata: makeNowPlayingMetadata(isPlaying: false, isStopped: false, elapsedOverride: livePos)
+                )
                 telemetryBox.updateCurrentTime(livePos, force: true, syncLegacy: needsLegacyMediaInfo)
                 finishedItemPendingCleanup = (currentItem.id, currentResource.mediaSource.id)
                 traktNotifyStopped(positionSeconds: livePos, isFinished: true)
@@ -177,9 +181,9 @@ extension PlayerView {
                     durationSeconds: telemetryBox.duration,
                     persistDiskNow: true
                 )
-                if let idx = session.episodesQueue.firstIndex(where: { $0.id == currentItem.id }),
-                   session.episodesQueue.indices.contains(idx + 1) {
-                    let nextEp = session.episodesQueue[idx + 1]
+                if let idx = episodesQueue.firstIndex(where: { $0.id == currentItem.id }),
+                   episodesQueue.indices.contains(idx + 1) {
+                    let nextEp = episodesQueue[idx + 1]
                     // In an active Watch Party, a non-host guest's natural episode-end must not
                     // silently switch their local player away from the room's media — only the
                     // host (or any member in shared-control mode) may drive auto-advance.
@@ -193,6 +197,7 @@ extension PlayerView {
                 }
             } else if pState == DK_STATE_ERROR && openingErrorMessage == nil {
                 stopNativeKernel()
+                autoHideBox.audioRouteCoordinator.didStopOrEnd(clearNowPlaying: true)
                 isPlaying = false
                 isOpeningMedia = false
                 isWaitingForSeekOrBuffer = false
@@ -223,6 +228,7 @@ extension PlayerView {
                 return
             case .fail(let reason):
                 stopNativeKernel()
+                autoHideBox.audioRouteCoordinator.didStopOrEnd(clearNowPlaying: true)
                 isPlaying = false
                 isOpeningMedia = false
                 isWaitingForSeekOrBuffer = false
@@ -290,6 +296,8 @@ extension PlayerView {
         stopNativeKernel()
         activePlaybackGeneration &+= 1
         let thisGeneration = activePlaybackGeneration
+        beginInitialPlaybackRouteArbitration(generation: thisGeneration)
+        syncNowPlayingState(isPlaying: true, elapsedOverride: max(0, startSeconds))
         isOpeningMedia = true
         hasRenderedFirstFrame = false
         isWaitingForSeekOrBuffer = false
@@ -480,9 +488,13 @@ extension PlayerView {
                 }
 
                 self.playerHandle = validHandle
+                if self.autoHideBox.pendingRouteRebuildOnOpenGeneration == thisGeneration {
+                    self.autoHideBox.pendingRouteRebuildOnOpenGeneration = nil
+                    dk_player_notify_audio_route_change(validHandle)
+                }
                 self.isOpeningMedia = false
 
-                dk_player_set_rate(validHandle, speed); self.playbackSpeed = dk_player_get_rate(validHandle)
+                dk_player_set_rate(validHandle, speed); self.playbackSpeed = dk_player_get_rate(validHandle); self.telemetryBox.playbackRate = Double(self.playbackSpeed)
                 dk_player_set_volume(validHandle, vol, muted)
                 self.applyKernelSubtitleStyle()
 
@@ -634,6 +646,7 @@ extension PlayerView {
                 }
                 self.applyKernelSubtitleStyle()
                 self.isPlaying = true
+                self.syncNowPlayingState(isPlaying: true, elapsedOverride: max(0, startSeconds), durationOverride: dk_player_get_duration(validHandle))
                 let priDesc = subOpts.first(where: { $0.selection == self.activeSubtitleSelection })?.label ?? "关闭"
                 let secDesc = subOpts.first(where: { $0.selection == self.activeSecondarySubtitleSelection })?.label ?? "关闭"
                 DonbyLogger.shared.log("原生播放器配置就绪，画面启动渲染 (章节: \(self.kernelChapters.count), 字幕: 主=\(priDesc) | 副=\(secDesc))", level: .info, subsystem: "Player")
@@ -715,6 +728,7 @@ extension PlayerView {
 
     func togglePlayPause() {
         guard guardLocalPlaybackControlAllowed() else { return }
+        if isCastingActive { handleCastTogglePlayPause(); return }
         guard playerHandle != nil else { return }
         let wasEnded = dk_player_get_state(playerHandle!) == DK_STATE_ENDED
         applyRemotePlayPause(paused: isPlaying)
@@ -753,6 +767,7 @@ extension PlayerView {
 
     func seekTo(_ seconds: Double, accurate: Bool = false) {
         guard guardLocalPlaybackControlAllowed() else { return }
+        if isCastingActive { handleCastSeek(to: seconds); return }
         applyRemoteSeek(to: seconds, accurate: accurate)
         companionBox.companion?.onLocalSeek(seconds: seconds, isPlaying: isPlaying, playbackSpeed: playbackSpeed)
     }

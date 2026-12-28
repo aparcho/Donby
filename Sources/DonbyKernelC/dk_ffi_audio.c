@@ -1,9 +1,11 @@
 #include "dk_ffi_shim_internal.h"
 
 #include <math.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
@@ -13,6 +15,7 @@
 #include <libswresample/swresample.h>
 
 #include <AudioToolbox/AudioToolbox.h>
+#include <CoreFoundation/CoreFoundation.h>
 
 // -----------------------------------------------------------------------------
 // Audio Decoder, SwrContext Resampler, VAD Mono Tap & AudioQueue
@@ -224,17 +227,89 @@ int32_t dk_shim_audio_frame_convert(
 typedef struct {
     void* rust_ctx;
     DKShimAqCallbackFn cb;
+    DKShimAqRouteChangeFn on_route_change;
+    _Atomic bool disposed;
+    _Atomic int active_callbacks;
+    bool has_device_uid;
+    bool saw_running;
+    char last_device_uid[256];
 } DKShimAqTrampoline;
+
+static void dk_shim_aq_read_device_uid(AudioQueueRef aq, char* out_buf, size_t out_cap) {
+    if (!out_buf || out_cap == 0) return;
+    out_buf[0] = '\0';
+    if (!aq) return;
+    CFStringRef uid = NULL;
+    UInt32 sz = sizeof(uid);
+    if (AudioQueueGetProperty(aq, kAudioQueueProperty_CurrentDevice, &uid, &sz) == noErr && uid != NULL) {
+        if (!CFStringGetCString(uid, out_buf, (CFIndex)out_cap, kCFStringEncodingUTF8)) {
+            out_buf[0] = '\0';
+        }
+        CFRelease(uid);
+    }
+}
+
+static void dk_shim_audio_queue_prop_cb(void* custom_data, AudioQueueRef inAQ, AudioQueuePropertyID inID) {
+    DKShimAqTrampoline* tr = (DKShimAqTrampoline*)custom_data;
+    if (!tr || !inAQ) return;
+    if (atomic_load_explicit(&tr->disposed, memory_order_acquire)) return;
+    atomic_fetch_add_explicit(&tr->active_callbacks, 1, memory_order_acq_rel);
+    if (atomic_load_explicit(&tr->disposed, memory_order_acquire)) {
+        atomic_fetch_sub_explicit(&tr->active_callbacks, 1, memory_order_release);
+        return;
+    }
+    if (inID == kAudioQueueProperty_CurrentDevice) {
+        char cur_uid[256];
+        dk_shim_aq_read_device_uid(inAQ, cur_uid, sizeof(cur_uid));
+        if (!tr->has_device_uid) {
+            if (cur_uid[0] != '\0') {
+                snprintf(tr->last_device_uid, sizeof(tr->last_device_uid), "%s", cur_uid);
+                tr->has_device_uid = true;
+            }
+            atomic_fetch_sub_explicit(&tr->active_callbacks, 1, memory_order_release);
+            return;
+        }
+        if (cur_uid[0] == '\0') {
+            tr->has_device_uid = false;
+            tr->last_device_uid[0] = '\0';
+            if (tr->on_route_change) tr->on_route_change(tr->rust_ctx, 1);
+            atomic_fetch_sub_explicit(&tr->active_callbacks, 1, memory_order_release);
+            return;
+        }
+        if (strcmp(cur_uid, tr->last_device_uid) != 0) {
+            snprintf(tr->last_device_uid, sizeof(tr->last_device_uid), "%s", cur_uid);
+            if (tr->on_route_change) tr->on_route_change(tr->rust_ctx, 1);
+        }
+    } else if (inID == kAudioQueueProperty_IsRunning) {
+        UInt32 running = 0;
+        UInt32 sz = sizeof(running);
+        if (AudioQueueGetProperty(inAQ, kAudioQueueProperty_IsRunning, &running, &sz) == noErr) {
+            if (running != 0) {
+                tr->saw_running = true;
+            } else if (tr->saw_running) {
+                tr->saw_running = false;
+                if (tr->on_route_change) tr->on_route_change(tr->rust_ctx, 2);
+            }
+        }
+    }
+    atomic_fetch_sub_explicit(&tr->active_callbacks, 1, memory_order_release);
+}
 
 static void dk_shim_audio_queue_cb(void* custom_data, AudioQueueRef inAQ, AudioQueueBufferRef inBuffer) {
     DKShimAqTrampoline* tr = (DKShimAqTrampoline*)custom_data;
     if (!tr || !tr->cb || !inBuffer) return;
-    uint32_t cap_floats = inBuffer->mAudioDataBytesCapacity / sizeof(float);
-    tr->cb(tr->rust_ctx, inAQ, inBuffer, (float*)inBuffer->mAudioData, cap_floats);
+    if (atomic_load_explicit(&tr->disposed, memory_order_acquire)) return;
+    atomic_fetch_add_explicit(&tr->active_callbacks, 1, memory_order_acq_rel);
+    if (!atomic_load_explicit(&tr->disposed, memory_order_acquire)) {
+        uint32_t cap_floats = inBuffer->mAudioDataBytesCapacity / sizeof(float);
+        tr->cb(tr->rust_ctx, inAQ, inBuffer, (float*)inBuffer->mAudioData, cap_floats);
+    }
+    atomic_fetch_sub_explicit(&tr->active_callbacks, 1, memory_order_release);
 }
 
 bool dk_shim_aq_create(
     DKShimAqCallbackFn cb,
+    DKShimAqRouteChangeFn on_route_change,
     void* rust_ctx,
     float rate,
     float effective_vol,
@@ -253,6 +328,7 @@ bool dk_shim_aq_create(
     if (!tr) return false;
     tr->rust_ctx = rust_ctx;
     tr->cb = cb;
+    tr->on_route_change = on_route_change;
 
     AudioStreamBasicDescription asbd;
     memset(&asbd, 0, sizeof(asbd));
@@ -272,6 +348,9 @@ bool dk_shim_aq_create(
         return false;
     }
 
+    dk_shim_aq_read_device_uid(aq, tr->last_device_uid, sizeof(tr->last_device_uid));
+    tr->has_device_uid = (tr->last_device_uid[0] != '\0');
+
     // Time-pitch can only be configured before Prime/Start, so enable it unconditionally here;
     // later rate changes only touch kAudioQueueParam_PlayRate (see dk_shim_aq_set_rate).
     UInt32 timePitch = 1;
@@ -286,8 +365,24 @@ bool dk_shim_aq_create(
 
     for (int i = 0; i < 4; i++) {
         AudioQueueBufferRef b = NULL;
-        AudioQueueAllocateBuffer(aq, 8192, &b);
+        OSStatus bst = AudioQueueAllocateBuffer(aq, 8192, &b);
+        if (bst != noErr || !b) {
+            for (int j = 0; j < i; j++) {
+                if (out_bufs[j]) {
+                    AudioQueueFreeBuffer(aq, out_bufs[j]);
+                    out_bufs[j] = NULL;
+                }
+            }
+            AudioQueueDispose(aq, true);
+            free(tr);
+            return false;
+        }
         out_bufs[i] = b;
+    }
+
+    if (on_route_change) {
+        AudioQueueAddPropertyListener(aq, kAudioQueueProperty_CurrentDevice, dk_shim_audio_queue_prop_cb, tr);
+        AudioQueueAddPropertyListener(aq, kAudioQueueProperty_IsRunning, dk_shim_audio_queue_prop_cb, tr);
     }
     *out_aq = aq;
     *out_trampoline = tr;
@@ -350,14 +445,29 @@ void dk_shim_aq_reset_only(void* aq_raw) {
 }
 
 void dk_shim_aq_stop_dispose(void** aq_ptr, void** trampoline_ptr) {
+    DKShimAqTrampoline* tr = (trampoline_ptr && *trampoline_ptr) ? (DKShimAqTrampoline*)(*trampoline_ptr) : NULL;
+    if (tr) {
+        atomic_store_explicit(&tr->disposed, true, memory_order_release);
+    }
     if (aq_ptr && *aq_ptr) {
         AudioQueueRef aq = (AudioQueueRef)(*aq_ptr);
+        if (tr) {
+            AudioQueueRemovePropertyListener(aq, kAudioQueueProperty_CurrentDevice, dk_shim_audio_queue_prop_cb, tr);
+            AudioQueueRemovePropertyListener(aq, kAudioQueueProperty_IsRunning, dk_shim_audio_queue_prop_cb, tr);
+        }
         AudioQueueStop(aq, true);
         AudioQueueDispose(aq, true);
         *aq_ptr = NULL;
     }
     if (trampoline_ptr && *trampoline_ptr) {
-        free(*trampoline_ptr);
+        int spins = 0;
+        while (atomic_load_explicit(&tr->active_callbacks, memory_order_acquire) > 0 && spins < 500) {
+            usleep(100);
+            spins++;
+        }
+        if (atomic_load_explicit(&tr->active_callbacks, memory_order_acquire) == 0) {
+            free(tr);
+        }
         *trampoline_ptr = NULL;
     }
 }

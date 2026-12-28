@@ -14,6 +14,7 @@ public struct PlayerView: View {
     @State var openingBox: OpeningPlayerBox? = nil
     @State var episodeSwitchTask: Task<Void, Never>? = nil
     @State var currentItem: EmbyItem
+    @State var episodesQueue: [EmbyItem]
     @State var currentResource: DonbyCore.ResolvedPlaybackResource
     @State var currentItemStartPositionSeconds: Double = 0
     @State var isPlaying: Bool = true
@@ -28,6 +29,7 @@ public struct PlayerView: View {
     @State var openingErrorMessage: String? = nil
     @State var showLogSheet: Bool = false
     @State var activeDrawer: PlayerDrawerTab? = nil
+    @State var selectedPlaylistSegmentIndex: Int? = nil
     @State var selectedAudioIdx: Int?
     @State var selectedSubIdx: Int?
     @State var activeAudioAVIndex: Int? = nil
@@ -64,11 +66,14 @@ public struct PlayerView: View {
     @State var lastSubtitleAlignUndo: SubtitleAlignUndoState? = nil
     @State var secondarySubtitleTimeScale: Double = 1.0
     @State var isSecondaryAlignedToPrimary: Bool = false
-    @State var colorPipelineState = PlayerColorPipelineState()
+    @State var colorPipelineState = PlayerEnhancementPreferences.rememberedPipelineState()
+    @State var previousSuperFrameEngineBeforeDownload: PlayerSuperFrameEngine = .off
     @State var telemetryBox = PlayerTelemetryBox()
     @StateObject var companionBox = DonbyPlayerCompanionBox()
     @StateObject var danmakuController = DanmakuPlayerController()
     @ObservedObject var danmakuStore = DanmakuSettingsStore.shared
+    @ObservedObject var castController = DonbyCastController.shared
+    @ObservedObject var rifeModelManager = RIFEModelManager.shared
 
     var resolvedServer: EmbyServerConfig {
         appState.servers.first(where: { $0.id == session.server.id }) ?? session.server
@@ -112,6 +117,10 @@ public struct PlayerView: View {
         let colorMode: DKVideoColorOverride.ColorMode = {
             switch colorPipelineState.colorMode {
             case .original: return .original
+            case .bright: return .bright
+            case .vivid: return .vivid
+            case .cinemaWarm: return .cinemaWarm
+            case .anime: return .anime
             case .bwFilm: return .bwFilm
             case .highContrastBW: return .highContrastBW
             }
@@ -140,7 +149,7 @@ public struct PlayerView: View {
     }
 
     private var shouldShowWindowChrome: Bool {
-        showControls || isOpeningMedia || openingErrorMessage != nil
+        showControls || isOpeningMedia || openingErrorMessage != nil || isCastingActive
     }
 
     /// Gates Super Frame on both runtime capability (thermal/low-power) and hardware/device
@@ -151,16 +160,41 @@ public struct PlayerView: View {
         PerfBudgetGate.allowsSuperFrame() && DKSuperFrameCapability.isDefaultDeviceSupported()
     }
 
+    var aiSuperFrameCapable: Bool {
+        superFrameCapable && DKSuperFrameCapability.isDefaultDeviceAISupported()
+    }
+
     /// Maps the session-scoped `PlayerSuperFrameMode` tier to the MetalRenderer-side
     /// `DKSuperFrameMode` enum. Threaded into `DKMetalVideoView` below via its
     /// `superFrameMode:` parameter.
     var metalSuperFrameMode: DKSuperFrameMode {
+        guard superFrameCapable else { return .off }
         switch colorPipelineState.superFrameMode {
         case .off: return .off
-        case .low: return .smooth
-        case .medium: return .auto
-        case .high: return .ultra
+        case .fps60: return .fps60
+        case .fps120: return .fps120
         }
+    }
+
+    /// Menu-facing binding: user edits persist every color pipeline choice
+    /// (dynamic range, boost, color mode, texture, Super Frame, Super Resolution). Capability sanitization writes `colorPipelineState`
+    /// directly, so a temporary downgrade never overwrites the remembered choice.
+    var persistingColorPipelineBinding: Binding<PlayerColorPipelineState> {
+        Binding(
+            get: { colorPipelineState },
+            set: { newValue in
+                colorPipelineState = newValue
+                PlayerEnhancementPreferences.saveRemembered(newValue)
+            }
+        )
+    }
+
+    var metalSuperFrameEngine: DKSuperFrameEngineKind {
+        colorPipelineState.superFrameEngine == .aiRIFE ? .aiRIFE : .opticalFlow
+    }
+
+    var activeRIFEModelURL: URL? {
+        aiSuperFrameCapable ? rifeModelManager.state.readyModelURL : nil
     }
 
     var shouldPreventDisplaySleep: Bool {
@@ -211,6 +245,7 @@ public struct PlayerView: View {
     public init(session: ActivePlaybackSession) {
         self.session = session
         self._currentItem = State(initialValue: session.item)
+        self._episodesQueue = State(initialValue: session.episodesQueue)
         self._currentResource = State(initialValue: session.resource)
         self._currentItemStartPositionSeconds = State(initialValue: session.startPositionSeconds)
         self._selectedAudioIdx = State(initialValue: session.selectedAudioIndex)
@@ -230,6 +265,10 @@ public struct PlayerView: View {
                 antiOcclusionEnabled: appState.subtitleStyle.antiOcclusionEnabled,
                 colorOverride: metalColorOverride,
                 superFrameMode: metalSuperFrameMode,
+                superFrameEngine: metalSuperFrameEngine,
+                rifeModelURL: activeRIFEModelURL,
+                superResolutionMode: metalSuperResolutionMode,
+                anime4KPreset: metalAnime4KPreset,
                 onFirstFrameRendered: {
                     if !hasRenderedFirstFrame {
                         withAnimation(.easeOut(duration: 0.16)) {
@@ -274,6 +313,7 @@ public struct PlayerView: View {
                 playbackRate: Double(playbackSpeed),
                 style: danmakuStore.style,
                 timeOffsetSeconds: danmakuController.timeOffsetSeconds,
+                seekGeneration: seekGeneration,
                 timeProvider: {
                     (autoHideBox.liveCurrentTime, autoHideBox.lastObservedPosUptime > 0 ? autoHideBox.lastObservedPosUptime : ProcessInfo.processInfo.systemUptime)
                 }
@@ -296,7 +336,9 @@ public struct PlayerView: View {
                 PlayerDetailedStatsHUDOverlayView(appState: appState, telemetryBox: telemetryBox)
             }
 
-            if isOpeningMedia || (!hasRenderedFirstFrame && openingErrorMessage == nil) {
+            if isCastingActive {
+                castingStageOverlayView
+            } else if isOpeningMedia || (!hasRenderedFirstFrame && openingErrorMessage == nil) {
                 PlayerLoadingOverlayView {
                     exitPlayer()
                 }
@@ -326,9 +368,9 @@ public struct PlayerView: View {
                         isOutro: skipBannerIsOutro,
                         onTap: {
                             if skipBannerIsOutro,
-                               let idx = session.episodesQueue.firstIndex(where: { $0.id == currentItem.id }),
-                               session.episodesQueue.indices.contains(idx + 1) {
-                                switchToEpisode(session.episodesQueue[idx + 1])
+                               let idx = episodesQueue.firstIndex(where: { $0.id == currentItem.id }),
+                               episodesQueue.indices.contains(idx + 1) {
+                                switchToEpisode(episodesQueue[idx + 1])
                             } else {
                                 seekTo(skipBannerTargetSec)
                             }
@@ -352,7 +394,7 @@ public struct PlayerView: View {
                             }
                         }
                     Spacer()
-                    if showControls && hasRenderedFirstFrame && !isOpeningMedia && openingErrorMessage == nil {
+                    if (showControls || isCastingActive) && (hasRenderedFirstFrame || isCastingActive) && !isOpeningMedia && openingErrorMessage == nil {
                         bottomControlBar
                             .background(PlayerNonDraggableBackdrop())
                             .background(
@@ -433,15 +475,19 @@ public struct PlayerView: View {
                 .tint(appState.accentColor)
         }
         .onAppear {
+            rifeModelManager.refreshStateFromDisk()
             let defaultSpeed = Float(appState.defaultPlaySpeed)
             playbackSpeed = defaultSpeed.isFinite ? min(max(defaultSpeed, 0.5), 2.0) : 1.0
+            telemetryBox.playbackRate = Double(playbackSpeed)
             isWindowPinned = PlayerWindowController.shared.isPinnedOnTop
             PlayerWindowController.shared.onWindowCloseRequested = {
                 exitPlayer()
             }
             PlayerWindowController.shared.setTrafficLightsVisible(shouldShowWindowChrome, animated: false)
+            configureAudioRouteCoordinator()
             let initialStart = WatchPartySessionManager.shared.consumePendingInitialSeek() ?? session.startPositionSeconds
             startNativeKernelPlayback(startSeconds: initialStart)
+            hydrateEpisodesQueueIfNeeded()
             syncDisplaySleepInhibition()
             showControlsAndResetTimer()
 
@@ -541,6 +587,9 @@ public struct PlayerView: View {
             if let mm = mouseMonitor { NSEvent.removeMonitor(mm); mouseMonitor = nil }
             if let km = keyMonitor { NSEvent.removeMonitor(km); keyMonitor = nil }
             syncDisplaySleepInhibition(forceDisable: true)
+            deactivateAudioRouteSession()
+            if castController.phase.isActive { stopCastingWithoutResume() }
+            castController.stopDiscovery()
             stopNativeKernel()
         }
         .donbyOnChange(of: shouldPreventDisplaySleep) { _ in
@@ -602,6 +651,12 @@ public struct PlayerView: View {
         .onReceive(progressTimer) { _ in
             handleProgressTimerTick()
             syncDisplaySleepInhibition()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            handlePlayerWindowOrAppFocused(window: nil)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { note in
+            handlePlayerWindowOrAppFocused(window: note.object as? NSWindow)
         }
         .donbyOnChange(of: appState.cachePoolSizeMB) { newValue in
             if let handle = playerHandle {

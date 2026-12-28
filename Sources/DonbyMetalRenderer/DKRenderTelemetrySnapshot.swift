@@ -33,11 +33,26 @@ public enum DKSuperFrameBypassReason: String, Sendable, Equatable, CaseIterable 
     /// Engine exists but has not yet ingested 2 consecutive real frames
     /// (`hasValidPair == false`) -- still building history after a reset/seek/source switch.
     case buildingHistory
-    /// The active render path never dispatches `superFrameEngine` at all regardless of mode
-    /// (confirmed bug: `renderBGRA` takes a `superFrameMode:` parameter but never calls the
-    /// engine -- SuperFrame is silently inert for BGRA-format source buffers even when the
-    /// pixel-format/device/history gates above would otherwise allow it).
+    /// The active render path never dispatches `superFrameEngine` at all regardless of mode.
     case renderPathUnsupported
+    /// Playback is currently paused or seeking.
+    case paused
+    /// Playback rate is outside the supported `[0.5x, 2.0x]` interpolation window.
+    case rateOutOfRange
+    /// Effective source frame rate already approaches or exceeds display refresh rate
+    /// (e.g. 60fps source on a 60Hz display) -- auto-bypassed to save GPU power.
+    case highSourceFPS
+    /// Still observing initial source frame intervals before locking cadence.
+    case lockingCadence
+}
+
+/// Why Super Resolution (MetalFX / Anime4K) did not actually execute this frame.
+public enum DKSuperResolutionBypassReason: String, Sendable, Equatable, CaseIterable {
+    case off
+    case pixelFormatNotEDR
+    case deviceUnsupported
+    case sourceAlreadyAtTarget
+    case allocationFailed
 }
 
 /// Honest state of the scene-adaptive luminance key feeding ITM v2, as actually bound by
@@ -90,10 +105,25 @@ public struct DKRenderTelemetrySnapshot: Sendable, Equatable {
     public var superFrameRequestedMode: DKSuperFrameMode
     public var superFrameActuallyActive: Bool
     public var superFrameBypassReason: DKSuperFrameBypassReason?
+    public var superFrameRequestedEngine: DKSuperFrameEngineKind
+    public var superFrameActiveEngine: DKSuperFrameEngineKind?
+    public var rifeModelCompiled: Bool
+    public var rifeLastInferenceMs: Double
+    public var rifeFallbackReason: String?
+    public var superResolutionRequestedMode: DKSuperResolutionMode
+    public var superResolutionAnime4KPreset: DKAnime4KPreset
+    public var superResolutionActuallyActive: Bool
+    public var superResolutionBypassReason: DKSuperResolutionBypassReason?
+    public var superResolutionOutputWidth: Int
+    public var superResolutionOutputHeight: Int
+    public var superResolutionLastGpuMs: Double
+    public var superResolutionTextureBytes: Int
     public var flowDispatchCount: UInt64
     public var synthFrameCount: UInt64
     public var sourceFrameCount: UInt64
     public var sceneCutCount: UInt64
+    /// Total content-level duplicate source frames skipped by cross-frame interpolation.
+    public var duplicateSkippedCount: UInt64
     /// The alpha most recently passed into `renderInterpolatedFrame`, or nil if none yet.
     public var lastAlpha: Float?
     public var hasValidPair: Bool
@@ -128,10 +158,24 @@ public struct DKRenderTelemetrySnapshot: Sendable, Equatable {
         superFrameRequestedMode: .off,
         superFrameActuallyActive: false,
         superFrameBypassReason: .off,
+        superFrameRequestedEngine: .opticalFlow,
+        superFrameActiveEngine: nil,
+        rifeModelCompiled: false,
+        rifeLastInferenceMs: 0,
+        rifeFallbackReason: nil,
+        superResolutionRequestedMode: .off,
+        superResolutionAnime4KPreset: .modeA,
+        superResolutionActuallyActive: false,
+        superResolutionBypassReason: .off,
+        superResolutionOutputWidth: 0,
+        superResolutionOutputHeight: 0,
+        superResolutionLastGpuMs: 0,
+        superResolutionTextureBytes: 0,
         flowDispatchCount: 0,
         synthFrameCount: 0,
         sourceFrameCount: 0,
         sceneCutCount: 0,
+        duplicateSkippedCount: 0,
         lastAlpha: nil,
         hasValidPair: false,
         historyTextureBytes: 0,
@@ -166,20 +210,22 @@ enum DKITMDecision {
     }
 }
 
-/// Pure mirror of the real `activeSuperFrameMode` gate in `renderLocked`.
+/// Pure mirror of the real Super Frame activation gate combining cadence and GPU gates.
 enum DKSuperFrameBypassDecision {
     static func evaluate(
         mode: DKSuperFrameMode,
         pixelFormat: MTLPixelFormat,
         isNewFrame: Bool,
         device: MTLDevice?,
-        engine: DKSuperFrameEngine?
+        engine: DKSuperFrameEngine?,
+        cadenceBypassReason: DKSuperFrameBypassReason? = nil
     ) -> DKSuperFrameBypassReason? {
         guard mode != .off else { return .off }
         guard pixelFormat == .rgba16Float else { return .pixelFormatNotEDR }
-        guard isNewFrame else { return .notThisTick }
         guard let device, DKSuperFrameCapability.isSupported(device: device) else { return .deviceUnsupported }
+        if let cadenceBypassReason { return cadenceBypassReason }
         guard let engine, engine.hasValidPair else { return .buildingHistory }
+        if !isNewFrame && engine.synthFrameCount == 0 { return .notThisTick }
         return nil
     }
 }
@@ -194,16 +240,24 @@ extension DKRenderTelemetrySnapshot {
         interpolatedFPS: Double,
         lastAlpha: Float?,
         superFrameRequestedMode: DKSuperFrameMode,
+        duplicateSkippedCount: UInt64 = 0,
         ticksSinceRender: Int,
         maxTickGapMs: Double,
         dedupSkipCount: Int,
         renderFalseCount: Int,
         acqNilCount: Int,
         display: DKMetalLayerView.DisplayTelemetry,
-        components: DKMetalLayerView.RenderTelemetryComponents
+        components: DKMetalLayerView.RenderTelemetryComponents,
+        rife: DKRIFETelemetryComponents = DKRIFETelemetryComponents(requestedEngine: .opticalFlow, activeEngine: nil, modelCompiled: false, lastInferenceMs: 0, fallbackReason: nil),
+        superResolution: DKSuperResolutionTelemetryComponents = .default
     ) -> DKRenderTelemetrySnapshot {
         var superFrameBypassReason = components.superFrameBypassReason
         if superFrameRequestedMode == .off { superFrameBypassReason = .off }
+        let isActuallyActive = components.superFrameActuallyActive && superFrameRequestedMode != .off
+        let activeEngine: DKSuperFrameEngineKind? = isActuallyActive ? (rife.activeEngine ?? .opticalFlow) : nil
+        let fallbackReason: String? = (superFrameRequestedMode == .off || rife.requestedEngine == .opticalFlow) ? nil : rife.fallbackReason
+        let srActive = superResolution.actuallyActive && superResolution.requestedMode != .off
+        let srBypass: DKSuperResolutionBypassReason? = (superResolution.requestedMode == .off) ? .off : superResolution.bypassReason
         return DKRenderTelemetrySnapshot(
             gpuName: display.gpuName,
             sourceWidth: display.sourceWidth,
@@ -218,12 +272,26 @@ extension DKRenderTelemetrySnapshot {
             itmBypassReason: components.itmBypassReason,
             itmExecutedFrames: components.itmExecutedFrames,
             superFrameRequestedMode: superFrameRequestedMode,
-            superFrameActuallyActive: components.superFrameActuallyActive,
+            superFrameActuallyActive: isActuallyActive,
             superFrameBypassReason: superFrameBypassReason,
+            superFrameRequestedEngine: rife.requestedEngine,
+            superFrameActiveEngine: activeEngine,
+            rifeModelCompiled: rife.modelCompiled,
+            rifeLastInferenceMs: rife.lastInferenceMs,
+            rifeFallbackReason: fallbackReason,
+            superResolutionRequestedMode: superResolution.requestedMode,
+            superResolutionAnime4KPreset: superResolution.anime4KPreset,
+            superResolutionActuallyActive: srActive,
+            superResolutionBypassReason: srBypass,
+            superResolutionOutputWidth: srActive ? superResolution.outputWidth : 0,
+            superResolutionOutputHeight: srActive ? superResolution.outputHeight : 0,
+            superResolutionLastGpuMs: srActive ? superResolution.lastGpuMs : 0,
+            superResolutionTextureBytes: superResolution.textureBytes,
             flowDispatchCount: components.flowDispatchCount,
             synthFrameCount: components.synthFrameCount,
             sourceFrameCount: components.sourceFrameCount,
             sceneCutCount: components.sceneCutCount,
+            duplicateSkippedCount: duplicateSkippedCount,
             lastAlpha: lastAlpha,
             hasValidPair: components.hasValidPair,
             historyTextureBytes: components.historyTextureBytes,
@@ -298,19 +366,25 @@ extension DKMetalLayerView {
         let viewAspect = max(0.25, min(6.0, viewW / max(1.0, viewH)))
         let videoAspect = max(0.25, min(6.0, CGFloat(vidW) / CGFloat(vidH)))
 
-        // Normalize full-window subtitle canvas to <=1920px long edge for crisp typography & fast libass rasterization
-        let maxEdge: CGFloat = 1920.0
-        let canvasWFloat: CGFloat
-        let canvasHFloat: CGFloat
-        if viewAspect >= 1.0 {
-            canvasWFloat = min(maxEdge, max(960.0, viewW))
-            canvasHFloat = max(360.0, (canvasWFloat / viewAspect).rounded())
+        // Match native Retina / 4K physical drawable pixels (up to 3840px long edge) for 1:1 crisp typography
+        // without bilinear upscaling blur on MacBook Pro Retina (3024-3456px) or 4K displays.
+        let maxEdge: CGFloat = 3840.0
+        let canvasW: Int32
+        let canvasH: Int32
+        if viewW <= maxEdge && viewH <= maxEdge && viewW >= 360.0 && viewH >= 360.0 {
+            canvasW = Int32(viewW.rounded())
+            canvasH = Int32(viewH.rounded())
+        } else if viewAspect >= 1.0 {
+            let wFloat = min(maxEdge, max(360.0, viewW))
+            let hFloat = max(360.0, (wFloat / viewAspect).rounded())
+            canvasW = Int32(wFloat.rounded())
+            canvasH = Int32(hFloat.rounded())
         } else {
-            canvasHFloat = min(maxEdge, max(640.0, viewH))
-            canvasWFloat = max(360.0, (canvasHFloat * viewAspect).rounded())
+            let hFloat = min(maxEdge, max(360.0, viewH))
+            let wFloat = max(360.0, (hFloat * viewAspect).rounded())
+            canvasW = Int32(wFloat.rounded())
+            canvasH = Int32(hFloat.rounded())
         }
-        let canvasW = Int32(max(360, Int(canvasWFloat.rounded())))
-        let canvasH = Int32(max(360, Int(canvasHFloat.rounded())))
 
         let dispW: Int32
         let dispH: Int32
